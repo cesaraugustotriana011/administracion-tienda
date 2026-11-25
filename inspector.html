@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIITA - Inspector de Abastecimientos | Aviación del Ejército</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome 6 CDN -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Estilos Tácticos Militares -->
+  <link rel="stylesheet" href="css/inspector-aero.css">
+</head>
+<body class="military-theme radar-grid-bg">
+
+  <!-- ========================================================================
+       HUD HEADER SUPERIOR MILITAR
+       ======================================================================== -->
+  <header class="military-header px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <!-- Escudo y Título Institucional -->
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-lg bg-slate-900 border-2 border-amber-500/80 flex items-center justify-center text-amber-400 text-2xl shadow-lg shadow-amber-500/10">
+          <i class="fas fa-helicopter"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] font-mono tracking-widest text-amber-400 font-bold uppercase">Ejército Nacional • DAVAA</span>
+            <span class="hud-badge green text-[10px] py-0.5"><span class="radar-live-dot"></span> BAA No. 1 ACTIVO</span>
+          </div>
+          <h1 class="text-base md:text-lg font-bold text-slate-100 tracking-wide">
+            SIITA <span class="text-xs font-normal text-slate-400">| Sistema de Inspección Técnica y Abastecimientos Aeronáuticos</span>
+          </h1>
+          <div class="text-[11px] text-slate-400 font-mono">Fuerte Militar Tolemaida • Campo Aéreo Rojas Pinilla</div>
+        </div>
+      </div>
+
+      <!-- Reloj Militar y Datos del Inspector -->
+      <div class="flex items-center gap-4">
+        <!-- Reloj UTC / Militar -->
+        <div id="hud-live-clock" class="hidden lg:flex flex-col text-right">
+          <!-- Cargado por JS -->
+        </div>
+
+        <!-- Perfil Inspector de Guardia -->
+        <div class="flex items-center gap-2 bg-slate-800/80 border border-slate-700 px-3 py-1.5 rounded-lg">
+          <div class="w-8 h-8 rounded-full bg-blue-900/60 border border-sky-400 flex items-center justify-center text-sky-400 text-xs">
+            <i class="fas fa-user-shield"></i>
+          </div>
+          <div class="text-left text-xs">
+            <div class="font-bold text-slate-200">SFC. Víctor Gómez</div>
+            <div class="text-[10px] font-mono text-amber-400">INSP. TMA # 0428</div>
+          </div>
+        </div>
+
+        <!-- Enlace de Retorno a la Tienda / Administración General -->
+        <a href="index.html" class="mil-btn mil-btn-ghost text-xs px-3 py-1.5" title="Volver al Portal Central">
+          <i class="fas fa-store text-sky-400"></i> <span class="hidden sm:inline">Portal Central</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       BARRA DE PESTAÑAS TÁCTICAS
+       ======================================================================== -->
+  <nav class="tactical-tab-bar max-w-7xl mx-auto mt-2">
+    <button onclick="switchTab('dashboard')" id="tab-btn-dashboard" class="tactical-tab active">
+      <i class="fas fa-chart-line"></i> Dashboard & Catálogo
+    </button>
+    <button onclick="switchTab('rit')" id="tab-btn-rit" class="tactical-tab">
+      <i class="fas fa-clipboard-check text-sky-400"></i> Recepción Técnica RIT
+    </button>
+    <button onclick="switchTab('quarantine')" id="tab-btn-quarantine" class="tactical-tab">
+      <i class="fas fa-pause-circle text-amber-400"></i> Depósito de Cuarentena
+    </button>
+    <button onclick="switchTab('hangar')" id="tab-btn-hangar" class="tactical-tab">
+      <i class="fas fa-warehouse text-emerald-400"></i> Auditoría de Hangar
+    </button>
+    <button onclick="switchTab('vendors')" id="tab-btn-vendors" class="tactical-tab">
+      <i class="fas fa-star text-amber-400"></i> Proveedores & Talleres
+    </button>
+  </nav>
+
+  <!-- ========================================================================
+       CONTENIDO PRINCIPAL
+       ======================================================================== -->
+  <main class="max-w-7xl mx-auto p-4 space-y-6">
+
+    <!-- ====================================================================
+         PESTAÑA 1: DASHBOARD Y CATÁLOGO DE MATERIAL AERONÁUTICO
+         ==================================================================== -->
+    <section id="view-dashboard" class="space-y-6">
+      <!-- Tarjetas HUD de Indicadores Críticos -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <!-- Total Repuestos -->
+        <div class="tactical-card card-cyan p-4">
+          <div class="text-xs text-slate-400 font-mono uppercase">Material Serviciable</div>
+          <div id="hud-total-parts" class="text-2xl md:text-3xl font-mono font-bold text-sky-400 mt-1">0</div>
+          <div class="text-[11px] text-slate-400 mt-1 flex items-center gap-1">
+            <i class="fas fa-boxes text-sky-500"></i> Repuestos en inventario
+          </div>
+        </div>
+
+        <!-- En Cuarentena -->
+        <div class="tactical-card card-amber p-4">
+          <div class="text-xs text-slate-400 font-mono uppercase">En Cuarentena BAA</div>
+          <div id="hud-quarantine-count" class="text-2xl md:text-3xl font-mono font-bold text-amber-400 mt-1">0</div>
+          <div class="text-[11px] text-slate-400 mt-1 flex items-center gap-1">
+            <i class="fas fa-exclamation-circle text-amber-500"></i> Retenidos por revisión
+          </div>
+        </div>
+
+        <!-- Alertas de Anaquel -->
+        <div class="tactical-card card-red p-4">
+          <div class="text-xs text-slate-400 font-mono uppercase">Alertas Shelf-Life</div>
+          <div id="hud-shelf-alerts" class="text-2xl md:text-3xl font-mono font-bold text-red-400 mt-1">0</div>
+          <div class="text-[11px] text-slate-400 mt-1 flex items-center gap-1">
+            <i class="fas fa-hourglass-end text-red-500"></i> Vencen en &lt; 60 días
+          </div>
+        </div>
+
+        <!-- Actas RIT Hoy -->
+        <div class="tactical-card card-green p-4">
+          <div class="text-xs text-slate-400 font-mono uppercase">Inspecciones RIT</div>
+          <div id="hud-rit-completed" class="text-2xl md:text-3xl font-mono font-bold text-emerald-400 mt-1">0</div>
+          <div class="text-[11px] text-slate-400 mt-1 flex items-center gap-1">
+            <i class="fas fa-file-signature text-emerald-500"></i> Actas certificadas
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra de Acciones Rápidas -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/60 p-4 rounded-xl border border-slate-800">
+        <div>
+          <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+            <i class="fas fa-plane-departure text-sky-400"></i> Catálogo Maestro de Material Aeronáutico
+          </h2>
+          <p class="text-xs text-slate-400">Trazabilidad por P/N, S/N, Lote, Certificación FAA 8130-3 / CoC y Ubicación en Hangar</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="InspectorAero.openNewRitModal()" class="mil-btn mil-btn-primary text-xs">
+            <i class="fas fa-plus-circle"></i> Nueva Recepción Técnica RIT
+          </button>
+          <button onclick="switchTab('hangar')" class="mil-btn mil-btn-ghost text-xs">
+            <i class="fas fa-search-location text-amber-400"></i> Auditoría Física
+          </button>
+        </div>
+      </div>
+
+      <!-- Filtros de Catálogo -->
+      <div class="flex flex-col md:flex-row gap-3">
+        <div class="flex-1 relative">
+          <i class="fas fa-search absolute left-3 top-3 text-slate-500 text-xs"></i>
+          <input type="text" id="catalog-search-input" 
+                 placeholder="Buscar por P/N, S/N, NSN, descripción o ubicación..." 
+                 class="w-full pl-9 pr-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-sky-500 font-mono">
+        </div>
+        <div class="w-full md:w-64">
+          <select id="catalog-fleet-filter" 
+                  class="w-full py-2 px-3 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-sky-500">
+            <option value="ALL">Todas las Flotas Militares</option>
+            <option value="UH-60">UH-60L / S-70i Black Hawk</option>
+            <option value="Mi-17">Mi-17 1V / MD Hip</option>
+            <option value="Bell 212">Bell 212 / UH-1N</option>
+            <option value="Cessna">Cessna 208 Grand Caravan</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Tabla de Material Aeronáutico -->
+      <div class="tactical-card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="tactical-table">
+            <thead>
+              <tr>
+                <th>P/N &amp; Serial / NSN</th>
+                <th>Descripción Técnica / Flota</th>
+                <th class="text-center">Condición</th>
+                <th>Certificado Aeronáutico</th>
+                <th class="text-center">Shelf-Life (Anaquel)</th>
+                <th class="text-center">Ubicación Hangar</th>
+                <th class="text-right">Trazabilidad</th>
+              </tr>
+            </thead>
+            <tbody id="parts-table-body">
+              <!-- Renderizado dinámicamente -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         PESTAÑA 2: RECEPCIÓN TÉCNICA RIT E HISTORIAL DE ACTAS
+         ==================================================================== -->
+    <section id="view-rit" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/60 p-4 rounded-xl border border-slate-800">
+        <div>
+          <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+            <i class="fas fa-file-contract text-emerald-400"></i> Recepciones e Inspecciones Técnicas Aeronáuticas (RIT)
+          </h2>
+          <p class="text-xs text-slate-400">Protocolo oficial de verificación física y documental previo al ingreso al almacén militar</p>
+        </div>
+        <button onclick="InspectorAero.openNewRitModal()" class="mil-btn mil-btn-primary text-xs">
+          <i class="fas fa-plus"></i> Iniciar Nueva Inspección RIT
+        </button>
+      </div>
+
+      <!-- Historial de Actas RIT -->
+      <div class="tactical-card overflow-hidden">
+        <div class="px-4 py-3 bg-slate-800/60 border-b border-slate-700 flex justify-between items-center">
+          <span class="text-xs font-bold text-slate-200 uppercase tracking-wider font-mono">Registro Histórico de Actas RIT Emitidas</span>
+          <span class="text-xs text-slate-400">Trazabilidad militar verificada</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="tactical-table">
+            <thead>
+              <tr>
+                <th>No. Acta RIT</th>
+                <th>Fecha y Hora</th>
+                <th>Proveedor &amp; Orden</th>
+                <th class="text-center">Ítems</th>
+                <th class="text-center">Dictamen General</th>
+                <th class="text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="inspections-history-body">
+              <!-- Renderizado dinámicamente -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         PESTAÑA 3: DEPÓSITO DE CUARENTENA AERONÁUTICA
+         ==================================================================== -->
+    <section id="view-quarantine" class="hidden space-y-6">
+      <div class="bg-amber-950/30 p-4 rounded-xl border border-amber-600/40 flex items-start gap-4">
+        <div class="w-10 h-10 rounded-lg bg-amber-900/60 border border-amber-500 flex items-center justify-center text-amber-400 text-xl flex-shrink-0">
+          <i class="fas fa-radiation-alt"></i>
+        </div>
+        <div>
+          <h2 class="text-base font-bold text-amber-300">Depósito de Cuarentena y Material Retenido (Jaula BAA)</h2>
+          <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+            Las piezas en esta área se encuentran <b>estrictamente aisladas</b> por discrepancias documentales (ausencia de firma en formato 8130-3, sellos rotos, trazabilidad incompleta o sospecha de pieza no aprobada SUP). Ningún componente en cuarentena puede ser instalado en una aeronave hasta su regularización técnica formal.
+          </p>
+        </div>
+      </div>
+
+      <!-- Tabla de Cuarentena -->
+      <div class="tactical-card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="tactical-table">
+            <thead>
+              <tr>
+                <th>P/N &amp; Serial / NSN</th>
+                <th>Descripción / Proveedor</th>
+                <th>Causal de Retención &amp; Acción Requerida</th>
+                <th class="text-center">Ubicación Física</th>
+                <th class="text-center">Estado</th>
+                <th class="text-right">Dictamen</th>
+              </tr>
+            </thead>
+            <tbody id="quarantine-table-body">
+              <!-- Renderizado dinámicamente -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         PESTAÑA 4: AUDITORÍA DE HANGAR Y MAPEO FÍSICO
+         ==================================================================== -->
+    <section id="view-hangar" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/60 p-4 rounded-xl border border-slate-800">
+        <div>
+          <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+            <i class="fas fa-warehouse text-amber-400"></i> Auditoría Física de Hangares y Depósitos de Material
+          </h2>
+          <p class="text-xs text-slate-400">Mapeo por Hangar - Pasillo - Estante - Gaveta con verificación de stock y conteo ciego</p>
+        </div>
+        <div class="text-xs font-mono text-slate-400">
+          Fuerte Militar Tolemaida • Hangares 1, 2, 3 y Bodega de Inflamables
+        </div>
+      </div>
+
+      <!-- Cuadrícula de Ubicaciones en Hangar -->
+      <div id="hangar-locations-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Renderizado dinámicamente -->
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         PESTAÑA 5: EVALUACIÓN DE PROVEEDORES Y TALLERES
+         ==================================================================== -->
+    <section id="view-vendors" class="hidden space-y-6">
+      <div class="bg-slate-900/60 p-4 rounded-xl border border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+            <i class="fas fa-star text-amber-400"></i> Semáforo de Proveedores Aeronáuticos y Talleres Militares
+          </h2>
+          <p class="text-xs text-slate-400">Evaluación continua de calidad, exactitud documental en certificados 8130-3 y puntualidad</p>
+        </div>
+      </div>
+
+      <div id="vendors-grid-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Renderizado dinámicamente -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================================
+       MODALES TÁCTICOS
+       ======================================================================== -->
+
+  <!-- 1. Modal: Nueva Inspección RIT (Asistente) -->
+  <div id="rit-modal" class="mil-modal-backdrop hidden">
+    <div class="mil-modal-container p-6">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+        <div>
+          <span class="hud-badge cyan text-xs">Formulario Oficial RIT</span>
+          <h3 class="text-lg font-bold text-slate-100 mt-1">Recepción e Inspección Técnica Aeronáutica</h3>
+        </div>
+        <button onclick="InspectorAero.closeNewRitModal()" class="text-slate-400 hover:text-white text-lg">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+
+      <!-- Cabecera de la Recepción -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1 font-semibold">No. de Acta Consecutivo:</label>
+          <input type="text" id="rit-act-number" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200 font-mono font-bold" readonly>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1 font-semibold">Orden de Suministro / Pedido:</label>
+          <input type="text" id="rit-order-number" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200 font-mono">
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1 font-semibold">Fecha y Hora:</label>
+          <input type="datetime-local" id="rit-date" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200">
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-slate-400 mb-1 font-semibold">Proveedor / Taller Despachador:</label>
+          <select id="rit-supplier-select" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200">
+            <!-- Cargado por JS -->
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1 font-semibold">Vuelo / Guía Aérea (AWB):</label>
+          <input type="text" id="rit-waybill" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200">
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1 font-semibold">Nombre del Transportista / Conductor:</label>
+          <input type="text" id="rit-carrier-name" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200">
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-slate-400 mb-1 font-semibold">Identificación / Cédula / Grado Transportista:</label>
+          <input type="text" id="rit-carrier-id" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200">
+        </div>
+      </div>
+
+      <!-- Contenedor de Ítems Inspeccionados -->
+      <div class="mb-6">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-slate-300 uppercase tracking-wider font-mono">
+            Repuestos Inspeccionados en este Despacho
+          </span>
+          <button type="button" onclick="InspectorAero.openAddItemToRitModal()" class="mil-btn mil-btn-primary text-xs py-1">
+            <i class="fas fa-plus"></i> Inspeccionar Ítem
+          </button>
+        </div>
+        <div id="rit-items-container">
+          <!-- Renderizado por JS -->
+        </div>
+      </div>
+
+      <!-- Botones de Acción -->
+      <div class="flex justify-end gap-3 pt-4 border-t border-slate-700">
+        <button type="button" onclick="InspectorAero.closeNewRitModal()" class="mil-btn mil-btn-ghost text-xs">
+          Cancelar
+        </button>
+        <button type="button" onclick="InspectorAero.submitRitInspection()" class="mil-btn mil-btn-green text-xs font-bold">
+          <i class="fas fa-file-signature"></i> Finalizar y Firmar Acta RIT
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Modal: Inspeccionar y Agregar Ítem al RIT -->
+  <div id="add-part-to-rit-modal" class="mil-modal-backdrop hidden">
+    <div class="mil-modal-container max-w-2xl p-6">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+        <div>
+          <span class="hud-badge gold text-xs">Inspección de Aeronavegabilidad</span>
+          <h3 class="text-base font-bold text-slate-100 mt-1">Cotejo Técnico de Componente</h3>
+        </div>
+        <button onclick="InspectorAero.closeAddItemToRitModal()" class="text-slate-400 hover:text-white text-lg">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4 text-xs">
+        <!-- Relleno rápido opcional -->
+        <div class="p-3 bg-slate-800/40 rounded border border-slate-700">
+          <label class="block text-slate-300 font-semibold mb-1">Cargar plantilla desde catálogo (Opcional):</label>
+          <select onchange="InspectorAero.quickFillPartData(this)" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200">
+            <option value="">-- Seleccionar repuesto de referencia --</option>
+            <option value="part-001">70400-08101-045 - Actuador Hidráulico (UH-60)</option>
+            <option value="part-002">51-1100-00-11 - Pala Rotor Cola (Mi-17)</option>
+            <option value="part-003">5010T700-01 - Generador Gas Motor T700 (UH-60)</option>
+            <option value="part-004">MIL-PRF-23699-GAL - Aceite Turbina Eastman 2380</option>
+            <option value="part-005">AS3582-014 - Empaque O-Ring Servomando</option>
+            <option value="part-006">212-040-001-009 - Mástil Rotor Principal (Bell 212)</option>
+            <option value="part-007">KNS-81-01 - Unidad Navegación VOR (Cessna / Huey)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1 font-semibold">Part Number (P/N): *</label>
+            <input type="text" id="item-pn" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-sky-400 font-mono font-bold uppercase" placeholder="Ej: 70400-08101-045">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1 font-semibold">Serial Number (S/N):</label>
+            <input type="text" id="item-sn" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200 font-mono" placeholder="Ej: SN-994182-B">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1 font-semibold">Código OTAN (NSN):</label>
+            <input type="text" id="item-nsn" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-300 font-mono" placeholder="Ej: 1560-01-284-4412">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1 font-semibold">Flota Militar Destino:</label>
+            <select id="item-fleet" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200">
+              <option value="UH-60L / S-70i Black Hawk">UH-60L / S-70i Black Hawk</option>
+              <option value="Mi-17 1V / MD Hip">Mi-17 1V / MD Hip</option>
+              <option value="Bell 212 / UH-1N Twin Huey">Bell 212 / UH-1N Twin Huey</option>
+              <option value="Bell UH-1H II Huey II">Bell UH-1H II Huey II</option>
+              <option value="Cessna 208B Grand Caravan">Cessna 208B Grand Caravan</option>
+              <option value="Multi-Flota / Todas las Flotas">Multi-Flota / Todas las Flotas</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1 font-semibold">Descripción del Componente: *</label>
+          <input type="text" id="item-desc" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200" placeholder="Ej: Servoválvula hidráulica de rotor de cola">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1 font-semibold">Condición del Material:</label>
+            <select id="item-condition" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200 font-bold">
+              <option value="FN">FN - Nuevo de Fábrica</option>
+              <option value="OH">OH - Overhauled (Mayor)</option>
+              <option value="RP">RP - Reparado / Certificado</option>
+              <option value="AR">AR - Desinstalado / Prueba</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1 font-semibold">Certificado Técnico:</label>
+            <select id="item-cert-type" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200">
+              <option value="FAA Form 8130-3">FAA Form 8130-3</option>
+              <option value="EASA Form 1">EASA Form 1</option>
+              <option value="CoC Militar">Certificado CoC Militar</option>
+              <option value="Calibración Trazable">Certificado Calibración</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1 font-semibold">No. de Certificado:</label>
+            <input type="text" id="item-cert-number" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200 font-mono">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1 font-semibold">Vencimiento Anaquel (Shelf-Life):</label>
+            <input type="date" id="item-shelf-date" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200 font-mono">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1 font-semibold">Horas TSN / TSO:</label>
+            <div class="flex gap-1">
+              <input type="text" id="item-tsn" placeholder="TSN" class="w-1/2 p-2 bg-slate-900 border border-slate-700 rounded text-slate-200 font-mono">
+              <input type="text" id="item-tso" placeholder="TSO" class="w-1/2 p-2 bg-slate-900 border border-slate-700 rounded text-slate-200 font-mono">
+            </div>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1 font-semibold">Asignar Ubicación en Hangar:</label>
+            <select id="item-location" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-amber-300 font-mono font-bold">
+              <!-- Cargado por JS -->
+            </select>
+          </div>
+        </div>
+
+        <!-- Checklist de Preservación Físico-Química -->
+        <div class="p-3 bg-slate-900/60 rounded border border-slate-800 space-y-2">
+          <span class="font-bold text-slate-300 block mb-1">Checklist de Integridad y Preservación:</span>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="item-check-esd" checked class="rounded text-sky-500">
+              <span>Bolsa antiestática ESD / Preservación OK</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="item-check-seals" checked class="rounded text-sky-500">
+              <span>Sellos y tapones de nitrógeno intactos</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Dictamen del Inspector -->
+        <div class="p-3 rounded border border-sky-500/40 bg-sky-950/20">
+          <label class="block text-sky-300 font-bold mb-1">Dictamen de Recepción Técnica: *</label>
+          <select id="item-dictum" class="w-full p-2 bg-slate-900 border border-sky-400 rounded text-slate-100 font-bold">
+            <option value="APROBADO_SERVICIABLE">🟢 APROBADO: Material Serviciable (Ingresa a Almacén)</option>
+            <option value="CUARENTENA">🟡 CUARENTENA: Retenido por Discrepancia o Falta de Documento</option>
+            <option value="RECHAZADO">🔴 RECHAZADO: Mercancía Dañada / No Cumple Especificación</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1 font-semibold">Observaciones Técnicas del Inspector:</label>
+          <textarea id="item-notes" rows="2" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200" placeholder="Detalle cualquier novedad física o de embalaje..."></textarea>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-3 pt-4 border-t border-slate-700 mt-4">
+        <button type="button" onclick="InspectorAero.closeAddItemToRitModal()" class="mil-btn mil-btn-ghost text-xs">
+          Cancelar
+        </button>
+        <button type="button" onclick="InspectorAero.saveItemToActiveRit()" class="mil-btn mil-btn-primary text-xs">
+          <i class="fas fa-check"></i> Registrar Repuesto
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Modal: Vista Previa e Impresión del Acta Oficial RIT -->
+  <div id="acta-view-modal" class="mil-modal-backdrop hidden">
+    <div class="mil-modal-container max-w-4xl p-6">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4 no-print">
+        <span class="hud-badge green text-xs">Documento Oficial RIT</span>
+        <div class="flex gap-2">
+          <button onclick="InspectorAero.printCurrentActa()" class="mil-btn mil-btn-primary text-xs">
+            <i class="fas fa-print"></i> Imprimir / Guardar PDF
+          </button>
+          <button onclick="InspectorAero.closeActaPrintView()" class="mil-btn mil-btn-ghost text-xs">
+            Cerrar
+          </button>
+        </div>
+      </div>
+
+      <!-- Contenedor del documento imprimible -->
+      <div id="acta-document-content">
+        <!-- Generado dinámicamente -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Modal: Ficha Técnica de Repuesto -->
+  <div id="part-detail-modal" class="mil-modal-backdrop hidden">
+    <div class="mil-modal-container max-w-xl p-6">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+        <span class="hud-badge cyan text-xs">Ficha de Trazabilidad</span>
+        <button onclick="InspectorAero.closePartDetailModal()" class="text-slate-400 hover:text-white">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div id="part-detail-content">
+        <!-- Cargado por JS -->
+      </div>
+      <div class="flex justify-end pt-4 border-t border-slate-700 mt-4">
+        <button onclick="InspectorAero.closePartDetailModal()" class="mil-btn mil-btn-ghost text-xs">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Modal: Auditoría Física de Hangar -->
+  <div id="audit-modal" class="mil-modal-backdrop hidden">
+    <div class="mil-modal-container max-w-lg p-6">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+        <div>
+          <span class="hud-badge gold text-xs">Auditoría en Sitio</span>
+          <h3 class="text-base font-bold text-slate-100 mt-1">Conteo Físico de Gaveta</h3>
+        </div>
+        <button onclick="AviationAudit.closeAuditModal()" class="text-slate-400 hover:text-white">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div class="p-3 bg-slate-900 rounded border border-slate-800">
+          <div class="text-amber-400 font-mono font-bold text-sm" id="audit-loc-code">H1-P01</div>
+          <div class="text-slate-300" id="audit-loc-hangar">Hangar 1</div>
+        </div>
+
+        <div class="p-3 bg-slate-800/40 rounded border border-slate-700">
+          <span class="font-bold text-slate-300 block mb-1">Registrado en Sistema:</span>
+          <div class="text-slate-400">P/N: <b class="text-sky-400 font-mono" id="audit-system-pn">-</b></div>
+          <div class="text-slate-400">Descripción: <b class="text-slate-200" id="audit-system-desc">-</b></div>
+          <div class="text-slate-400">Stock Teórico: <b class="text-amber-300 font-mono" id="audit-system-stock">0</b></div>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-slate-300 font-semibold">Verificación Física en Sitio:</label>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-0.5">P/N Hallado:</label>
+              <input type="text" id="audit-physical-pn" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200 font-mono uppercase">
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-0.5">Conteo Físico Real:</label>
+              <input type="number" id="audit-physical-stock" min="0" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-amber-300 font-mono font-bold">
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-0.5">S/N Verificado:</label>
+            <input type="text" id="audit-physical-sn" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200 font-mono">
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="audit-seal-check" checked class="rounded text-sky-500">
+            <span>Preservación y empaque conforme</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="audit-clean-check" checked class="rounded text-sky-500">
+            <span>Área libre de cuerpos extraños (FOD Free)</span>
+          </label>
+        </div>
+
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-0.5">Observaciones de Auditoría:</label>
+          <textarea id="audit-notes" rows="2" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200"></textarea>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-4 border-t border-slate-700 mt-4">
+        <button onclick="AviationAudit.closeAuditModal()" class="mil-btn mil-btn-ghost text-xs">
+          Cancelar
+        </button>
+        <button onclick="AviationAudit.submitAuditResult()" class="mil-btn mil-btn-primary text-xs">
+          <i class="fas fa-check"></i> Registrar Auditoría
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Modal: Liberar de Cuarentena -->
+  <div id="resolve-quarantine-modal" class="mil-modal-backdrop hidden">
+    <div class="mil-modal-container max-w-lg p-6">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+        <div>
+          <span class="hud-badge green text-xs">Regularización Técnica</span>
+          <h3 class="text-base font-bold text-slate-100 mt-1">Liberar Componente a Almacén</h3>
+        </div>
+        <button onclick="AviationAudit.closeResolveQuarantineModal()" class="text-slate-400 hover:text-white">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+
+      <input type="hidden" id="resolve-quar-id">
+
+      <div class="space-y-3 text-xs">
+        <div class="p-3 bg-slate-900 rounded border border-slate-800">
+          <div class="text-sky-400 font-mono font-bold text-sm" id="resolve-quar-pn">P/N</div>
+          <div class="text-slate-400 font-mono text-[11px]">S/N: <span id="resolve-quar-sn">-</span></div>
+          <div class="text-slate-200 mt-1 font-semibold" id="resolve-quar-desc">Descripción</div>
+          <div class="text-red-300 italic text-[11px] mt-1 bg-red-950/40 p-1.5 rounded" id="resolve-quar-reason">-</div>
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">Número de Certificado Regularizado (8130-3 / CoC): *</label>
+          <input type="text" id="resolve-quar-cert" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-emerald-400 font-mono font-bold" placeholder="Ej: FAA-8130-REG-44912">
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">Asignar Ubicación en Hangar (Almacén Serviciable):</label>
+          <select id="resolve-quar-target-loc" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-amber-300 font-mono font-bold">
+            <!-- Cargado por JS -->
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">Notas de la Regularización:</label>
+          <textarea id="resolve-quar-notes" rows="2" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200" placeholder="Detalle la subsanación del certificado o prueba técnica superada..."></textarea>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-4 border-t border-slate-700 mt-4">
+        <button onclick="AviationAudit.closeResolveQuarantineModal()" class="mil-btn mil-btn-ghost text-xs">
+          Cancelar
+        </button>
+        <button onclick="AviationAudit.submitResolveQuarantine()" class="mil-btn mil-btn-green text-xs font-bold">
+          <i class="fas fa-check-double"></i> Autorizar Liberación
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. Modal: Calificar Proveedor -->
+  <div id="rate-supplier-modal" class="mil-modal-backdrop hidden">
+    <div class="mil-modal-container max-w-md p-6">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+        <span class="hud-badge gold text-xs">Evaluación Continua</span>
+        <button onclick="AviationVendors.closeRateModal()" class="text-slate-400 hover:text-white">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+
+      <input type="hidden" id="rate-sup-id">
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <h3 class="text-base font-bold text-slate-100" id="rate-sup-name">Proveedor</h3>
+          <p class="text-slate-400">Calificación histórica actual: <b class="text-amber-400 font-mono" id="rate-sup-current">95%</b></p>
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">Calificación de la Entrega Reciente:</label>
+          <select id="rate-score-select" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200 font-bold">
+            <option value="100">⭐⭐⭐⭐⭐ 100% - Entrega Perfecta (Trazabilidad y Tiempo Óptimo)</option>
+            <option value="90">⭐⭐⭐⭐ 90% - Conforme (Retraso menor o empaque con leve desgaste)</option>
+            <option value="75">⭐⭐⭐ 75% - Regular (Discrepancia documental subsanable)</option>
+            <option value="50">⭐⭐ 50% - No Conforme (Falta de certificado o daño físico)</option>
+            <option value="20">⭐ 20% - Crítico (Pieza rechazada o proveedor en mora grave)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">Motivo / Observaciones:</label>
+          <textarea id="rate-notes" rows="2" class="w-full p-2 bg-slate-900 border border-slate-700 rounded text-slate-200"></textarea>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-4 border-t border-slate-700 mt-4">
+        <button onclick="AviationVendors.closeRateModal()" class="mil-btn mil-btn-ghost text-xs">
+          Cancelar
+        </button>
+        <button onclick="AviationVendors.submitRate()" class="mil-btn mil-btn-primary text-xs">
+          Guardar Calificación
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       SCRIPTS Y LÓGICA DE LA APLICACIÓN
+       ======================================================================== -->
+  <script src="data/aviation-seed.js"></script>
+  <script src="data/seed-data.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/inspector-aero.js"></script>
+  <script src="js/aviation-audit.js"></script>
+  <script src="js/aviation-vendors.js"></script>
+
+  <script>
+    // Conmutador de Pestañas Tácticas
+    function switchTab(tabId) {
+      const tabs = ['dashboard', 'rit', 'quarantine', 'hangar', 'vendors'];
+      tabs.forEach(t => {
+        const viewEl = document.getElementById('view-' + t);
+        const btnEl = document.getElementById('tab-btn-' + t);
+        if (viewEl) viewEl.classList.add('hidden');
+        if (btnEl) btnEl.classList.remove('active');
+      });
+
+      const activeView = document.getElementById('view-' + tabId);
+      const activeBtn = document.getElementById('tab-btn-' + tabId);
+      if (activeView) activeView.classList.remove('hidden');
+      if (activeBtn) activeBtn.classList.add('active');
+
+      // Acciones por tab
+      if (tabId === 'quarantine') {
+        AviationAudit.renderQuarantineWarehouse();
+      } else if (tabId === 'hangar') {
+        AviationAudit.renderHangarLocations();
+      } else if (tabId === 'vendors') {
+        AviationVendors.renderSuppliersList();
+      }
+    }
+
+    // Inicialización al cargar el DOM
+    document.addEventListener("DOMContentLoaded", () => {
+      InspectorAero.init();
+      AviationAudit.init();
+      AviationVendors.init();
+    });
+  </script>
+</body>
+</html>

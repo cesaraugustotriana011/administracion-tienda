@@ -1,0 +1,13 @@
+# Sistema operativo y temporales
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log
+
+# Variables de entorno y secretos
+.env
+.env.local
+.env.*.local
+
+# Dependencias (si se agregan en el futuro)
+node_modules/

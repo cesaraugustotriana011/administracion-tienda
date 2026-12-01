@@ -12,8 +12,5 @@ echo.
 echo USUARIOS POR DEFECTO:
 echo   - Administrador:         usuario: admin     / clave: password123
 echo   - Cajero/Ventas:         usuario: ventas    / clave: password123
-echo   - Inspector Aeronautico: usuario: inspector / clave: password123
-echo.
-echo Portal Tactico Inspector: ejecuta iniciar_inspector.bat o inspector.html
 echo ==========================================================
 exit

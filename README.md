@@ -87,14 +87,14 @@ El sistema incluye dos perfiles preconfigurados listos para operar y probar:
 
 ---
 
-### 8. 🚁 Módulo Especializado: Inspector de Abastecimientos (Aviación del Ejército)
-- **Portal Táctico Autónomo (`inspector.html` / `iniciar_inspector.bat`):** Interfaz HUD militar de alta visibilidad para tabletas de hangar y muelle de carga aérea (DAVAA / BAA No. 1).
-- **Recepción e Inspección Técnica Aeronáutica (RIT):** Cotejo estricto de P/N, S/N, Código OTAN (NSN), Condición (`FN`, `OH`, `RP`, `AR`), y Certificaciones de Aeronavegabilidad (**FAA 8130-3, EASA Form 1, CoC Militar**).
-- **Control de Caducidad y Vida Límite:** Semáforo de vencimiento de anaquel (**Shelf-Life**) para sellos elastoméricos, empaques, aceites de turbina MIL-PRF-23699 y fluidos hidráulicos MIL-PRF-83282, más registro de horas TSN/TSO.
-- **Depósito de Cuarentena Aeronáutica:** Aislamiento controlado de piezas con discrepancias documentales o daños, con flujo de subsanación y dictamen técnico (Liberar a Serviciable o Scrap).
-- **Emisión Oficial de Actas RIT:** Documento formal con membrete del Ejército Nacional, resumen técnico, checklist de preservación ESD/nitrógeno, firmas digitales e impresión en formato A4/Carta o PDF.
-- **Auditoría Física y Mapeo en Hangar:** Verificación física y conteo ciego en gavetas (`Hangar - Pasillo - Estante - Gaveta`) con ajuste de inventario.
-- **Semáforo de Proveedores Aeronáuticos:** Calificación continua de fabricantes militares (Sikorsky, Bell, Russian Helicopters, StandardAero) por CAGE Code y cumplimiento técnico.
+### 8. 🗺️ Módulo de Rutas de Abastecimiento y Alarmas de Stock (Plan Tolemaida)
+- **Alarmas en Tiempo Real:** Detección automática de productos en **Punto de Pedido** ($stock \le stock\_minimo$) y **Agotados Urgentes** ($stock = 0$) con indicador visual pulsante en la barra superior.
+- **Semáforo de Viabilidad Bogotá:** Calcula el faltante acumulado de la ruta mayorista y compara contra el **umbral de rentabilidad** ($4.000.000 COP) para garantizar que el vehículo viaje lleno y el margen pague peajes y combustible.
+- **Calendario Base Tolemaida:** Alertas del día: Lunes, Miércoles y Viernes para la **Ruta Melgar (Panadería fresca y fritos)**; Jueves para **Ruta Girardot (Lácteos y bebidas)**.
+- **Generador de Lista Cerrada por Destino:** Permite filtrar faltantes por destino logístico (Melgar, Girardot, Bogotá o Preventa en Base) con cantidades exactas a comprar para 2-3 semanas, costos unitarios e inversión total.
+- **Impresión y Exportación:** Botón directo para imprimir la hoja de compra del chofer (con formato limpio de viaje) o descargar a Excel/CSV.
+- **Checklist Pre-Viaje Interactivo:** 7 puntos de control obligatorios (inventario, lista cerrada, nevera para lácteos, documentos del vehículo y pase de ingreso al Fuerte Militar de Tolemaida).
+- **Bitácora de Fletes y KPI de Transporte:** Registro de cada viaje (km, peajes, combustible, valor comprado) con cálculo automático del indicador clave: **Costo de transporte por cada $100.000 comprados**.
 
 ---
 
@@ -102,22 +102,17 @@ El sistema incluye dos perfiles preconfigurados listos para operar y probar:
 
 ```
 PROYECTO ADMINISTRACION TIENDA/
-├── index.html                   # Aplicación general con integración de roles
-├── inspector.html               # Portal táctico para Inspector de Abastecimientos Aeronáuticos
+├── index.html                   # Aplicación principal de la tienda
 ├── iniciar_tienda.bat           # Lanzador rápido de la tienda en Windows
-├── iniciar_inspector.bat        # Lanzador directo del Portal del Inspector Aeronáutico
 ├── servidor_local.ps1           # Servidor HTTP nativo en PowerShell (opcional)
 ├── README.md                    # Manual y documentación técnica
 ├── css/
-│   ├── styles.css               # Estilos base de la tienda
-│   └── inspector-aero.css       # Estilos tácticos militares (HUD, dark navy, @media print RIT)
+│   └── styles.css               # Estilos base de la tienda
 ├── js/
 │   ├── app.js                   # Controlador general, navegación y modales
-│   ├── auth.js                  # Manejo de sesiones, seguridad y roles (admin, ventas, inspector)
+│   ├── auth.js                  # Manejo de sesiones, seguridad y roles (admin, ventas)
 │   ├── db.js                    # Base de datos unificada con persistencia local
-│   ├── inspector-aero.js        # Lógica de recepción técnica RIT, checklist y actas oficiales
-│   ├── aviation-audit.js        # Auditoría física en hangar, conteo ciego y depósito de cuarentena
-│   ├── aviation-vendors.js      # Calificación y semáforo de proveedores aeronáuticos
+│   ├── routes.js                # Plan de abastecimiento Tolemaida, rutas, lista cerrada y alarmas
 │   ├── pos.js                   # Punto de venta, cálculo de vueltos y ticket
 │   ├── inventory.js             # Control de inventario general
 │   ├── prices.js                # Manejo de precios y márgenes
@@ -126,8 +121,7 @@ PROYECTO ADMINISTRACION TIENDA/
 │   ├── reports.js               # Arqueo de caja diario
 │   └── audio.js                 # Efectos de sonido nativos (Web Audio API)
 └── data/
-    ├── seed-data.js             # Catálogo de prueba comercial general
-    └── aviation-seed.js         # Catálogo aeronáutico militar (UH-60, Mi-17, Bell 212, Cessna)
+    └── seed-data.js             # Catálogo de productos y datos iniciales
 ```
 
 ---

@@ -76,7 +76,7 @@
       <!-- Botones de acceso rápido para pruebas -->
       <div class="mt-6 pt-5 border-t border-slate-800">
         <p class="text-[11px] text-slate-500 text-center uppercase tracking-wider font-bold mb-2.5">Acceso Rápido de Prueba</p>
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-2 gap-2">
           <button 
             type="button" 
             id="btn-quick-admin" 
@@ -93,15 +93,6 @@
           >
             <span class="text-sm">⚡ Ventas</span>
             <span class="text-[10px] text-emerald-400/80 font-normal mt-0.5">POS y fiados</span>
-          </button>
-
-          <button 
-            type="button" 
-            id="btn-quick-inspector" 
-            class="p-2.5 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/20 text-sky-300 text-xs font-bold transition-all text-left flex flex-col"
-          >
-            <span class="text-sm">🚁 Inspector</span>
-            <span class="text-[10px] text-sky-400/80 font-normal mt-0.5">Abastecimientos</span>
           </button>
         </div>
       </div>
@@ -134,6 +125,18 @@
 
         <!-- Perfil de Usuario y Opciones -->
         <div class="flex items-center gap-3">
+          <!-- Alarma de Reabastecimiento -->
+          <button 
+            type="button" 
+            id="header-restock-alert" 
+            onclick="App.switchTab('routes')"
+            title="Ver productos en punto de pedido y rutas pendientes"
+            class="hidden items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold hover:bg-amber-500/25 transition-all cursor-pointer"
+          >
+            <span class="inline-block w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+            <span id="header-alert-text">Alarma: 0 en Punto de Pedido</span>
+          </button>
+
           <!-- Botón de sonido -->
           <button 
             type="button" 
@@ -196,13 +199,14 @@
             <span>📊</span> Arqueo y Reportes
           </button>
 
+          <button type="button" class="nav-tab-btn nav-inactive relative" data-tab="routes">
+            <span>🗺️</span> Rutas y Reabastecimiento
+            <span id="routes-alert-badge" class="hidden ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-black bg-rose-500 text-white animate-pulse">!</span>
+          </button>
+
           <button type="button" class="nav-tab-btn nav-inactive" data-tab="settings" data-role="admin">
             <span>⚙️</span> Tienda y Usuarios
           </button>
-
-          <a href="inspector.html" class="nav-tab-btn nav-inactive text-sky-400 hover:text-sky-300 font-bold border border-sky-500/30 bg-sky-950/40 ml-auto flex items-center gap-1.5" title="Acceso al Portal del Inspector de Abastecimientos Aeronáuticos">
-            <span>🚁</span> Inspector Abastecimientos
-          </a>
         </nav>
       </div>
     </header>
@@ -1012,6 +1016,273 @@
         </div>
       </section>
 
+      <!-- ========================================== -->
+      <!-- PESTAÑA 8: RUTAS Y REABASTECIMIENTO TOLEMAIDA -->
+      <!-- ========================================== -->
+      <section id="tab-routes" class="tab-panel hidden space-y-6">
+
+        <!-- Banner de Viabilidad Logística de Viaje a Bogotá -->
+        <div id="bogota-viability-banner" class="p-5 sm:p-6 rounded-3xl bg-slate-900 border border-slate-800 shadow-xl">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-2xl">🚚</span>
+                <h3 id="bogota-viability-title" class="text-base font-black text-slate-100">
+                  Semáforo de Viabilidad: Viaje Mayorista a Bogotá
+                </h3>
+              </div>
+              <p id="bogota-viability-desc" class="text-xs text-slate-400 mt-1 max-w-2xl">
+                Cargando análisis de faltantes y umbral de rentabilidad...
+              </p>
+            </div>
+
+            <div class="text-left md:text-right bg-slate-950/80 p-3 rounded-2xl border border-slate-800">
+              <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Faltante Bogotá Acumulado</span>
+              <span id="bogota-viability-val" class="text-xl font-black text-blue-400 font-mono">$ 0</span>
+              <span class="text-[10px] text-slate-500 block">Umbral Mínimo: <span id="bogota-viability-target">$ 4.000.000</span></span>
+            </div>
+          </div>
+
+          <!-- Barra de progreso de carga mínima -->
+          <div class="w-full bg-slate-950 rounded-full h-2.5 overflow-hidden border border-slate-800">
+            <div id="bogota-viability-progress" class="h-full bg-blue-500 transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Calendario Base del Día Actual (Regla Tolemaida) -->
+        <div id="route-today-schedule" class="p-3.5 rounded-2xl border text-xs font-extrabold flex items-center justify-between bg-emerald-500/10 border-emerald-500/30 text-emerald-300">
+          <!-- Dinámico -->
+        </div>
+
+        <!-- Tarjetas de Métricas de Alerta de Reabastecimiento -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-lg">
+            <p class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+              <span>⚠️</span> En Punto de Pedido
+            </p>
+            <h4 id="route-stat-alerts" class="text-3xl font-black text-amber-400 mt-1 font-mono">0</h4>
+            <p class="text-[11px] text-slate-400 mt-1">Productos con stock igual o inferior al mínimo</p>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-lg">
+            <p class="text-xs font-bold text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
+              <span>🚨</span> Agotados Urgentes
+            </p>
+            <h4 id="route-stat-out" class="text-3xl font-black text-rose-400 mt-1 font-mono">0</h4>
+            <p class="text-[11px] text-slate-400 mt-1">Productos con 0 unidades en estante</p>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-lg">
+            <p class="text-xs font-bold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
+              <span>💰</span> Presupuesto Total Reabastecer
+            </p>
+            <h4 id="route-stat-cost" class="text-2xl font-black text-blue-400 mt-1 font-mono">$ 0</h4>
+            <p class="text-[11px] text-slate-400 mt-1">Costo estimado para reponer stock óptimo</p>
+          </div>
+        </div>
+
+        <!-- Generador de Lista Cerrada de Compras -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+          <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+            <div>
+              <h3 class="font-extrabold text-slate-100 text-base">Lista Cerrada de Compras por Destino Logístico</h3>
+              <p class="text-xs text-slate-400">Genera la orden de compra exacta para que el chofer o comprador no improvise en carretera.</p>
+            </div>
+
+            <!-- Botones de Acción -->
+            <div class="flex flex-wrap items-center gap-2">
+              <button 
+                type="button" 
+                onclick="Routes.printShoppingList()" 
+                class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-md shadow-blue-500/20 flex items-center gap-1.5 transition-all"
+              >
+                🖨️ Imprimir Lista para el Viaje
+              </button>
+              <button 
+                type="button" 
+                onclick="Routes.exportShoppingListCSV()" 
+                class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-750 text-slate-200 border border-slate-700 font-bold text-xs flex items-center gap-1.5 transition-all"
+              >
+                📥 Exportar Excel
+              </button>
+            </div>
+          </div>
+
+          <!-- Píldoras de Filtro por Destino -->
+          <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+            <button type="button" class="route-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-md shadow-blue-500/20 transition-all" data-dest="todos">
+              📍 Todos los Faltantes
+            </button>
+            <button type="button" class="route-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-750 transition-all" data-dest="melgar">
+              🥖 Melgar (Frescos y Panadería)
+            </button>
+            <button type="button" class="route-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-750 transition-all" data-dest="girardot">
+              🥛 Girardot (Lácteos)
+            </button>
+            <button type="button" class="route-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-750 transition-all" data-dest="bogota">
+              🚚 Bogotá (Mayorista / Dotación)
+            </button>
+            <button type="button" class="route-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-750 transition-all" data-dest="preventa">
+              🏢 Preventistas en Base
+            </button>
+          </div>
+
+          <!-- Tabla de Lista de Compras -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-850 border-b border-slate-750 text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">
+                  <th class="py-3 px-3">Producto en Alarma</th>
+                  <th class="py-3 px-3 text-center">Destino</th>
+                  <th class="py-3 px-3 text-center">Stock Actual</th>
+                  <th class="py-3 px-3 text-center">Comprar</th>
+                  <th class="py-3 px-3 text-right">Costo Est.</th>
+                  <th class="py-3 px-3 text-right">Inversión Total</th>
+                  <th class="py-3 px-3 text-center">Estado</th>
+                </tr>
+              </thead>
+              <tbody id="route-restock-table-body">
+                <!-- Se llena dinámicamente -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Cuadrícula: Checklist Pre-Viaje y Registro de Bitácora -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+          <!-- Columna Izquierda: Checklist de Verificación Pre-Viaje -->
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
+                <div>
+                  <h4 class="font-extrabold text-slate-100 text-sm flex items-center gap-2">
+                    <span>📋</span> Lista de Verificación Pre-Viaje
+                  </h4>
+                  <p class="text-[11px] text-slate-400">Reglas de oro obligatorias antes de salir de Tolemaida.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span id="checklist-progress-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                    0 / 7 Verificados
+                  </span>
+                  <button type="button" onclick="Routes.resetChecklist()" class="text-xs text-slate-400 hover:text-slate-200" title="Reiniciar checklist">
+                    🔄
+                  </button>
+                </div>
+              </div>
+
+              <div id="route-checklist-container" class="space-y-2">
+                <!-- Dinámico -->
+              </div>
+            </div>
+
+            <div class="mt-4 p-3 rounded-2xl bg-slate-950 border border-slate-800 text-[11px] text-slate-400">
+              💡 <em>Recuerda: Los fritos y pan fresco nunca viajan desde Bogotá; se compran en Melgar el mismo día para garantizar calidad y evitar merma.</em>
+            </div>
+          </div>
+
+          <!-- Columna Derecha: Formulario de Registro de Viaje -->
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
+              <div>
+                <h4 class="font-extrabold text-slate-100 text-sm flex items-center gap-2">
+                  <span>📝</span> Bitácora y Registro de Viaje
+                </h4>
+                <p class="text-[11px] text-slate-400">Anota los gastos reales del flete para medir el costo por cada $100.000 comprados.</p>
+              </div>
+            </div>
+
+            <form id="trip-log-form" class="space-y-3">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-400 mb-1">Fecha</label>
+                  <input type="date" id="trip-date" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-medium text-slate-100">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-400 mb-1">Destino del Viaje</label>
+                  <select id="trip-destination" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100">
+                    <option value="Melgar">Melgar (Frescos/Panadería)</option>
+                    <option value="Girardot">Girardot (Lácteos/Bebidas)</option>
+                    <option value="Bogotá">Bogotá (Mayorista/Volumen)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-400 mb-1">Conductor / Responsable</label>
+                  <input type="text" id="trip-driver" placeholder="Nombre de quien viajó" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-400 mb-1">Km Recorridos</label>
+                  <input type="number" id="trip-km" placeholder="ej: 35 o 260" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-slate-100">
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-400 mb-1">Gasto en Combustible ($)</label>
+                  <input type="number" id="trip-fuel" placeholder="0" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-slate-100">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-400 mb-1">Gasto en Peajes ($)</label>
+                  <input type="number" id="trip-tolls" placeholder="0" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-slate-100">
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-bold text-emerald-400 mb-1">Valor Total Comprado en el Viaje ($) *</label>
+                <input type="number" id="trip-purchase-val" required placeholder="Monto total de mercancía adquirida" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm font-black text-emerald-400 font-mono">
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-bold text-slate-400 mb-1">Observaciones / Novedades</label>
+                <input type="text" id="trip-notes" placeholder="ej: Proveedor X tenía descuento en galletas" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100">
+              </div>
+
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-md transition-all mt-1">
+                ✓ Registrar Viaje y Calcular Indicador Logístico
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Historial de Viajes y Eficiencia Logística -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-lg space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+            <div>
+              <h4 class="font-extrabold text-slate-100 text-sm">Historial de Viajes Realizados y Costo de Transporte</h4>
+              <p class="text-xs text-slate-400">Medición del indicador del plan: Costo de flete por cada $100.000 comprados.</p>
+            </div>
+            <div class="text-right">
+              <span class="text-[10px] text-slate-400 uppercase font-bold block">Costo Flete Promedio</span>
+              <span id="trip-kpi-average" class="text-sm font-black text-emerald-400 font-mono">$ 0 / $100.000</span>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-850 border-b border-slate-750 text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">
+                  <th class="py-2.5 px-3">Fecha</th>
+                  <th class="py-2.5 px-3">Destino</th>
+                  <th class="py-2.5 px-3">Conductor</th>
+                  <th class="py-2.5 px-3 text-center">Distancia</th>
+                  <th class="py-2.5 px-3 text-right">Flete Total</th>
+                  <th class="py-2.5 px-3 text-right">Total Compra</th>
+                  <th class="py-2.5 px-3 text-center">Costo x $100k</th>
+                  <th class="py-2.5 px-3 text-center">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="trip-log-table-body">
+                <!-- Se llena dinámicamente -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </section>
+
     </main>
   </div>
 
@@ -1415,7 +1686,6 @@
 
   <!-- Scripts del Sistema -->
   <script src="data/seed-data.js"></script>
-  <script src="data/aviation-seed.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/db.js"></script>
   <script src="js/auth.js"></script>
@@ -1425,6 +1695,7 @@
   <script src="js/purchases.js"></script>
   <script src="js/credit.js"></script>
   <script src="js/reports.js"></script>
+  <script src="js/routes.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

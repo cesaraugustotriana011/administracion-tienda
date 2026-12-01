@@ -26,6 +26,7 @@ const App = {
     }
     Credit.init();
     Reports.init();
+    Routes.init();
   },
 
   bindGlobalEvents() {
@@ -64,7 +65,6 @@ const App = {
     // Botones de acceso rápido para pruebas en el login
     const btnQuickAdmin = document.getElementById("btn-quick-admin");
     const btnQuickVentas = document.getElementById("btn-quick-ventas");
-    const btnQuickInspector = document.getElementById("btn-quick-inspector");
 
     if (btnQuickAdmin) {
       btnQuickAdmin.addEventListener("click", () => {
@@ -79,13 +79,6 @@ const App = {
         document.getElementById("login-username").value = "ventas";
         document.getElementById("login-password").value = "password123";
         loginForm.dispatchEvent(new Event("submit"));
-      });
-    }
-
-    if (btnQuickInspector) {
-      btnQuickInspector.addEventListener("click", () => {
-        // Redirigir directamente al portal táctico del inspector
-        window.location.href = "inspector.html";
       });
     }
 
@@ -148,6 +141,8 @@ const App = {
       Credit.renderCustomers();
     } else if (tabName === "reports") {
       Reports.renderAll();
+    } else if (tabName === "routes") {
+      Routes.renderAll();
     } else if (tabName === "settings") {
       this.renderUsersList();
       this.loadStoreSettings();

@@ -59,11 +59,6 @@ const Auth = {
     return user && user.role === "ventas";
   },
 
-  isInspector() {
-    const user = this.getCurrentUser();
-    return user && user.role === "inspector";
-  },
-
   // Aplicar restricciones en la interfaz gráfica según el rol activo
   updateUserUI() {
     const user = this.getCurrentUser();
@@ -87,9 +82,6 @@ const Auth = {
       if (user.role === "admin") {
         roleBadge.textContent = "Administrador";
         roleBadge.className = "px-2.5 py-1 text-xs font-bold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30";
-      } else if (user.role === "inspector") {
-        roleBadge.textContent = "Inspector Aeronáutico";
-        roleBadge.className = "px-2.5 py-1 text-xs font-bold rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30";
       } else {
         roleBadge.textContent = "Ventas / Caja";
         roleBadge.className = "px-2.5 py-1 text-xs font-bold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";

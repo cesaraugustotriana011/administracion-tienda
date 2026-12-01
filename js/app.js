@@ -13,6 +13,9 @@ const App = {
 
     this.bindGlobalEvents();
     this.updateHeaderStoreInfo();
+    if (typeof SupabaseSync !== "undefined") {
+      SupabaseSync.init();
+    }
   },
 
   initModules() {
@@ -91,6 +94,17 @@ const App = {
         audioBtn.title = enabled ? "Sonido activado" : "Sonido silenciado";
       });
     }
+
+    // Cerrar modales OCR / Kardex / Adjuntos con tecla Escape
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      ["ocr-modal", "attachment-preview-modal", "kardex-modal"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains("hidden")) {
+          el.classList.add("hidden");
+        }
+      });
+    });
   },
 
   switchTab(tabName) {
@@ -137,6 +151,7 @@ const App = {
       Prices.renderPriceTable();
     } else if (tabName === "purchases") {
       Purchases.renderPurchasesHistory();
+      Purchases.renderPurchaseOrders();
     } else if (tabName === "credit") {
       Credit.renderCustomers();
     } else if (tabName === "reports") {
@@ -171,6 +186,27 @@ const App = {
     if (phoneInput) phoneInput.value = store.phone || "";
     if (addressInput) addressInput.value = store.address || "";
     if (footerInput) footerInput.value = store.ticketFooter || "";
+
+    const keyInput = document.getElementById("set-gemini-key");
+    const modelSelect = document.getElementById("set-gemini-model");
+    const costModeSelect = document.getElementById("set-cost-mode");
+    const warehouseInput = document.getElementById("set-default-warehouse");
+    const statusBadge = document.getElementById("set-ai-status");
+
+    if (keyInput) keyInput.value = store.geminiApiKey || "";
+    if (modelSelect) modelSelect.value = store.geminiModel || "gemini-2.5-flash";
+    if (costModeSelect) costModeSelect.value = store.costUpdateMode || "last";
+    if (warehouseInput) warehouseInput.value = store.defaultWarehouse || "Tienda Principal";
+    if (statusBadge) {
+      const configured = Boolean((store.geminiApiKey || "").trim());
+      statusBadge.textContent = configured ? "API Key configurada" : "Sin API Key";
+      statusBadge.className = configured
+        ? "px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+        : "px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30";
+    }
+    if (typeof SupabaseSync !== "undefined") {
+      SupabaseSync.updateStatusUI();
+    }
   },
 
   saveStoreSettings(e) {
@@ -189,6 +225,32 @@ const App = {
     this.updateHeaderStoreInfo();
     StoreAudio.success();
     alert("Datos del negocio guardados exitosamente.");
+  },
+
+  saveAiSettings(e) {
+    if (e) e.preventDefault();
+    if (!Auth.isAdmin()) return;
+
+    const apiKey = (document.getElementById("set-gemini-key")?.value || "").trim();
+    const geminiModel = document.getElementById("set-gemini-model")?.value || "gemini-2.5-flash";
+    const costUpdateMode = document.getElementById("set-cost-mode")?.value || "last";
+    const defaultWarehouse = (document.getElementById("set-default-warehouse")?.value || "").trim() || "Tienda Principal";
+
+    DB.updateStoreInfo({
+      geminiApiKey: apiKey,
+      geminiModel,
+      costUpdateMode,
+      defaultWarehouse
+    });
+    this.loadStoreSettings();
+    StoreAudio.success();
+    alert("Configuración de IA Multimodal y Compras guardada localmente.");
+  },
+
+  toggleGeminiKeyVisibility() {
+    const input = document.getElementById("set-gemini-key");
+    if (!input) return;
+    input.type = input.type === "password" ? "text" : "password";
   },
 
   // Gestión de Usuarios

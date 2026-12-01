@@ -1,6 +1,7 @@
 # Servidor HTTP Local Ligero 100% Nativo en PowerShell (Sin dependencias externas)
 param (
-    [int]$Port = 8080
+    [int]$Port = 8080,
+    [switch]$NoBrowser
 )
 
 $HostIP = "localhost"
@@ -27,7 +28,9 @@ Write-Host "Servidor iniciado en: $Url" -ForegroundColor Yellow
 Write-Host "Presiona Ctrl+C en esta ventana para detener el servidor." -ForegroundColor Gray
 Write-Host ""
 
-Start-Process $Url
+if (-not $NoBrowser) {
+    Start-Process $Url
+}
 
 while ($Listener.IsListening) {
     $Context = $Listener.GetContext()

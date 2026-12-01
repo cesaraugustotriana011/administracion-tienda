@@ -6,13 +6,71 @@ const DB = {
     const raw = localStorage.getItem(this.KEY);
     if (!raw) {
       this.resetToDefault();
+      return;
     }
+    try {
+      const parsed = JSON.parse(raw);
+      const { data, changed } = this.ensureSchema(parsed);
+      if (changed) {
+        localStorage.setItem(this.KEY, JSON.stringify(data));
+      }
+    } catch (e) {
+      console.error("Error al migrar esquema de base de datos:", e);
+    }
+  },
+
+  ensureSchema(data) {
+    let changed = false;
+    const safe = data && typeof data === "object" ? data : {};
+
+    if (!safe.store || typeof safe.store !== "object") {
+      safe.store = {};
+      changed = true;
+    }
+    if (safe.store.geminiApiKey === undefined) {
+      safe.store.geminiApiKey = "";
+      changed = true;
+    }
+    if (!safe.store.geminiModel) {
+      safe.store.geminiModel = "gemini-2.5-flash";
+      changed = true;
+    }
+    if (!safe.store.costUpdateMode) {
+      safe.store.costUpdateMode = "last"; // "last" | "weighted"
+      changed = true;
+    }
+    if (!safe.store.defaultWarehouse) {
+      safe.store.defaultWarehouse = "Tienda Principal";
+      changed = true;
+    }
+
+    const requiredArrays = [
+      "users",
+      "categories",
+      "suppliers",
+      "customers",
+      "products",
+      "purchases",
+      "purchaseOrders",
+      "inventoryMovements",
+      "sales",
+      "creditPayments",
+      "priceHistory"
+    ];
+    requiredArrays.forEach(col => {
+      if (!Array.isArray(safe[col])) {
+        safe[col] = [];
+        changed = true;
+      }
+    });
+
+    return { data: safe, changed };
   },
 
   resetToDefault() {
     if (typeof SEED_DATA !== "undefined") {
-      // Clonar profundamente los datos de demostración
-      const freshData = JSON.parse(JSON.stringify(SEED_DATA));
+      // Clonar profundamente los datos de demostración y asegurar esquema extendido
+      const freshData = this.ensureSchema(JSON.parse(JSON.stringify(SEED_DATA))).data;
       this.saveData(freshData);
       console.log("Base de datos inicializada con datos de demostración.");
       return freshData;
@@ -26,7 +84,8 @@ const DB = {
     try {
       const raw = localStorage.getItem(this.KEY);
       if (!raw) return this.resetToDefault();
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      return this.ensureSchema(parsed).data;
     } catch (e) {
       console.error("Error al leer la base de datos:", e);
       return this.resetToDefault();
@@ -35,12 +94,27 @@ const DB = {
 
   saveData(data) {
     try {
-      localStorage.setItem(this.KEY, JSON.stringify(data));
+      const normalized = this.ensureSchema(data).data;
+      localStorage.setItem(this.KEY, JSON.stringify(normalized));
       window.dispatchEvent(new CustomEvent("tienda-db-updated", { detail: { timestamp: Date.now() } }));
+      return true;
     } catch (e) {
       console.error("Error al guardar en base de datos:", e);
       alert("Error: No se pudo guardar la información en almacenamiento local.");
+      return false;
     }
+  },
+
+  // Ejecuta múltiples mutaciones sobre una copia atómica y persiste una sola vez
+  runTransaction(mutator) {
+    const current = this.getData();
+    const draft = JSON.parse(JSON.stringify(current));
+    const result = mutator(draft);
+    const saved = this.saveData(draft);
+    if (!saved) {
+      throw new Error("No se pudo confirmar la transacción en almacenamiento local.");
+    }
+    return result;
   },
 
   get(collection) {
@@ -173,6 +247,70 @@ const DB = {
     const c = Number(cost) || 0;
     const s = Number(sale) || 0;
     return s - c;
+  }
+};
+
+// Almacenamiento local de documentos adjuntos (Imágenes/PDF) en IndexedDB
+const DocStorage = {
+  DB_NAME: "TIENDA_DOCS_DB",
+  STORE_NAME: "attachments",
+  VERSION: 1,
+
+  open() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === "undefined") {
+        reject(new Error("IndexedDB no disponible en este navegador."));
+        return;
+      }
+      const req = indexedDB.open(this.DB_NAME, this.VERSION);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains(this.STORE_NAME)) {
+          db.createObjectStore(this.STORE_NAME, { keyPath: "id" });
+        }
+      };
+      req.onsuccess = (e) => resolve(e.target.result);
+      req.onerror = (e) => reject(e.target.error || new Error("No se pudo abrir IndexedDB."));
+    });
+  },
+
+  async saveAttachment(id, payload) {
+    try {
+      const db = await this.open();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(this.STORE_NAME, "readwrite");
+        const store = tx.objectStore(this.STORE_NAME);
+        store.put({
+          id,
+          name: payload.name || "documento",
+          mimeType: payload.mimeType || "application/octet-stream",
+          dataUrl: payload.dataUrl,
+          createdAt: new Date().toISOString()
+        });
+        tx.oncomplete = () => { db.close(); resolve(id); };
+        tx.onerror = () => { db.close(); reject(tx.error); };
+      });
+    } catch (e) {
+      console.warn("DocStorage.saveAttachment fallback:", e);
+      return null;
+    }
+  },
+
+  async getAttachment(id) {
+    if (!id) return null;
+    try {
+      const db = await this.open();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(this.STORE_NAME, "readonly");
+        const store = tx.objectStore(this.STORE_NAME);
+        const req = store.get(id);
+        req.onsuccess = () => { db.close(); resolve(req.result || null); };
+        req.onerror = () => { db.close(); reject(req.error); };
+      });
+    } catch (e) {
+      console.warn("DocStorage.getAttachment error:", e);
+      return null;
+    }
   }
 };
 

@@ -1,0 +1,9 @@
+# Excluir scripts locales, hojas crudas y reglas del despliegue publico en Vercel
+*.ps1
+*.bat
+*.xlsx
+GEMINI.md
+supabase/
+data/datos_crudos*.csv
+.git/
+.agents/

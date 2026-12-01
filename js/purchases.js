@@ -9,6 +9,7 @@ const Purchases = {
     }
     this.renderSuppliersList();
     this.renderPurchasesHistory();
+    this.renderPurchaseOrders();
     this.populateSupplierSelect();
     this.populateProductSelect();
     this.bindEvents();
@@ -17,6 +18,7 @@ const Purchases = {
   bindEvents() {
     window.addEventListener("tienda-db-updated", () => {
       this.renderPurchasesHistory();
+      this.renderPurchaseOrders();
       this.populateSupplierSelect();
       this.populateProductSelect();
       this.renderSuppliersList();
@@ -285,16 +287,102 @@ const Purchases = {
         <td class="py-2.5 px-3 text-center text-slate-300">${p.items ? p.items.length : 0} ítems</td>
         <td class="py-2.5 px-3 text-right font-extrabold text-blue-400">${DB.formatMoney(p.total)}</td>
         <td class="py-2.5 px-3 text-center">
-          <button 
-            type="button"
-            onclick="Purchases.showPurchaseDetail('${p.id}')"
-            class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs"
-          >
-            Ver Detalle
-          </button>
+          <div class="flex items-center justify-center gap-1.5">
+            <button 
+              type="button"
+              onclick="Purchases.showPurchaseDetail('${p.id}')"
+              class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs"
+            >
+              Ver Detalle
+            </button>
+            ${(p.attachmentId || p.attachmentPath) ? `
+              <button
+                type="button"
+                onclick="PurchasesOCR.viewAttachment('${p.attachmentId || ''}', '${p.attachmentPath || ''}')"
+                class="px-2 py-0.5 rounded bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 text-blue-300 text-xs font-bold"
+                title="Ver documento adjunto"
+              >
+                📎 Doc
+              </button>
+            ` : ""}
+          </div>
         </td>
       </tr>
     `).join("");
+  },
+
+  renderPurchaseOrders() {
+    const tbody = document.getElementById("pur-orders-body");
+    const countEl = document.getElementById("pur-oc-pending-count");
+    if (!tbody) return;
+
+    const orders = DB.get("purchaseOrders");
+    const pendingCount = orders.filter(o => o.status === "PENDIENTE_RECEPCION").length;
+    if (countEl) countEl.textContent = pendingCount;
+
+    if (orders.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="6" class="text-center py-5 text-slate-500 text-xs">
+            No hay órdenes de compra registradas aún. Usa "Escanear Factura / OC" para crear una.
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    tbody.innerHTML = orders.map(o => {
+      const isPending = o.status === "PENDIENTE_RECEPCION";
+      return `
+        <tr class="border-b border-slate-750 text-xs hover:bg-slate-800/40">
+          <td class="py-2.5 px-3 font-mono text-slate-300">${o.orderNumber || o.id}</td>
+          <td class="py-2.5 px-3 text-slate-300">${o.issueDate || DB.formatDateOnly(o.createdAt)}</td>
+          <td class="py-2.5 px-3 font-semibold text-slate-100">${o.supplierName}</td>
+          <td class="py-2.5 px-3 text-center">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isPending ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'}">
+              ${isPending ? "Pendiente Recepción" : "Recibida"}
+            </span>
+          </td>
+          <td class="py-2.5 px-3 text-right font-mono font-extrabold text-indigo-300">${DB.formatMoney(o.total)}</td>
+          <td class="py-2.5 px-3 text-center">
+            <div class="flex items-center justify-center gap-1.5">
+              ${isPending ? `
+                <button
+                  type="button"
+                  onclick="PurchasesOCR.receivePurchaseOrder('${o.id}')"
+                  class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold"
+                >
+                  📦 Recibir
+                </button>
+              ` : ""}
+              ${(o.attachmentId || o.attachmentPath) ? `
+                <button
+                  type="button"
+                  onclick="PurchasesOCR.viewAttachment('${o.attachmentId || ''}', '${o.attachmentPath || ''}')"
+                  class="px-2 py-1 rounded bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 text-blue-300 text-[11px] font-bold"
+                >
+                  📎 Doc
+                </button>
+              ` : ""}
+              <button
+                type="button"
+                onclick="Purchases.showPurchaseOrderDetail('${o.id}')"
+                class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px]"
+              >
+                Detalle
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join("");
+  },
+
+  showPurchaseOrderDetail(orderId) {
+    const o = DB.getById("purchaseOrders", orderId);
+    if (!o) return;
+    const itemsList = (o.items || []).map(i => `• ${i.name}: ${i.quantity} x ${DB.formatMoney(i.unitCost)} = ${DB.formatMoney(i.subtotal)}`).join("\n");
+    alert(`ORDEN DE COMPRA (${o.status}):\n\nNúmero: ${o.orderNumber}\nProveedor: ${o.supplierName}\nBodega: ${o.warehouse || 'Tienda Principal'}\nFecha: ${o.issueDate || '-'}\n\nPRODUCTOS:\n${itemsList}\n\nTOTAL ESTIMADO: ${DB.formatMoney(o.total)}`);
   },
 
   showPurchaseDetail(purchaseId) {

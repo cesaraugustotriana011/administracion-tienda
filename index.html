@@ -125,6 +125,9 @@
 
         <!-- Perfil de Usuario y Opciones -->
         <div class="flex items-center gap-3">
+          <span id="header-cloud-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700" title="Estado de sincronización en la nube">
+            💾 Local
+          </span>
           <!-- Alarma de Reabastecimiento -->
           <button 
             type="button" 
@@ -350,7 +353,23 @@
             </select>
           </div>
 
-          <div class="flex items-center gap-2 w-full md:w-auto justify-end">
+          <div class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
+            <button
+              type="button"
+              onclick="PurchasesOCR.openModal('FACTURA')"
+              data-role="admin"
+              class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md shadow-emerald-500/20 transition-all"
+            >
+              📷 Escanear Factura / OC
+            </button>
+            <button
+              type="button"
+              onclick="PurchasesOCR.openKardexModal()"
+              data-role="admin"
+              class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-750 text-slate-200 text-xs font-bold flex items-center gap-1.5 border border-slate-700 transition-colors"
+            >
+              📋 Kardex
+            </button>
             <button 
               type="button" 
               onclick="Reports.exportInventoryCSV()" 
@@ -569,18 +588,35 @@
         
         <!-- Formulario de Registro de Factura de Compra -->
         <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl">
-          <div class="flex items-center justify-between pb-4 border-b border-slate-800 mb-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800 mb-4">
             <div>
               <h3 class="font-extrabold text-slate-100 text-base">Registrar Compra y Reabastecimiento a Proveedor</h3>
               <p class="text-xs text-slate-400">Suma existencias al inventario y actualiza automáticamente los costos de los productos.</p>
             </div>
-            <button 
-              type="button" 
-              onclick="Purchases.openNewSupplierModal()" 
-              class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition-colors"
-            >
-              + Nuevo Proveedor
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                id="btn-pur-scan-ocr"
+                onclick="PurchasesOCR.openModal('FACTURA')"
+                class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-md shadow-emerald-500/20 transition-all"
+              >
+                📷 Escanear Factura / OC
+              </button>
+              <button
+                type="button"
+                onclick="PurchasesOCR.openKardexModal()"
+                class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition-colors"
+              >
+                📋 Kardex
+              </button>
+              <button 
+                type="button" 
+                onclick="Purchases.openNewSupplierModal()" 
+                class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition-colors"
+              >
+                + Nuevo Proveedor
+              </button>
+            </div>
           </div>
 
           <!-- Cabecera de la factura de compra -->
@@ -685,6 +721,35 @@
                 </tr>
               </thead>
               <tbody id="pur-history-body">
+                <!-- Dinámico -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Órdenes de Compra (Pendientes y Recibidas) -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-lg space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h4 class="font-extrabold text-slate-100 text-sm">Órdenes de Compra (OC)</h4>
+              <p class="text-[11px] text-slate-400">Las órdenes pendientes no alteran el stock físico hasta ser recibidas contra factura.</p>
+            </div>
+            <span class="text-xs text-slate-400">Pendientes: <strong id="pur-oc-pending-count" class="text-amber-400 font-mono">0</strong></span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-850 border-b border-slate-750 text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">
+                  <th class="py-2.5 px-3">N° Orden</th>
+                  <th class="py-2.5 px-3">Fecha</th>
+                  <th class="py-2.5 px-3">Proveedor</th>
+                  <th class="py-2.5 px-3 text-center">Estado</th>
+                  <th class="py-2.5 px-3 text-right">Total Estimado</th>
+                  <th class="py-2.5 px-3 text-center">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="pur-orders-body">
                 <!-- Dinámico -->
               </tbody>
             </table>
@@ -975,6 +1040,99 @@
                 class="text-xs font-bold text-rose-400 hover:text-rose-300 underline"
               >
                 ⚠️ Restablecer todo a los datos iniciales de demostración
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Inteligencia Artificial (OCR Facturas y Órdenes de Compra) -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="font-extrabold text-slate-100 text-base">Inteligencia Artificial (OCR Facturas y OC)</h3>
+              <p class="text-xs text-slate-400">Configura tu API Key de Google Gemini para escanear fotos y PDFs de facturas directamente desde el navegador.</p>
+            </div>
+            <span id="set-ai-status" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">Sin API Key</span>
+          </div>
+
+          <form onsubmit="App.saveAiSettings(event)" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <div class="md:col-span-5">
+              <label for="set-gemini-key" class="block text-xs font-bold text-slate-300 mb-1">Gemini API Key (almacenada localmente)</label>
+              <div class="flex gap-1.5">
+                <input type="password" id="set-gemini-key" autocomplete="off" placeholder="AIza..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-slate-100">
+                <button type="button" onclick="App.toggleGeminiKeyVisibility()" aria-label="Mostrar u ocultar API Key" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-300">👁️</button>
+              </div>
+            </div>
+
+            <div class="md:col-span-2">
+              <label for="set-gemini-model" class="block text-xs font-bold text-slate-300 mb-1">Modelo Vision</label>
+              <select id="set-gemini-model" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100">
+                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+                <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+              </select>
+            </div>
+
+            <div class="md:col-span-2">
+              <label for="set-cost-mode" class="block text-xs font-bold text-slate-300 mb-1">Actualización Costo</label>
+              <select id="set-cost-mode" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100">
+                <option value="last">Último costo compra</option>
+                <option value="weighted">Promedio ponderado</option>
+              </select>
+            </div>
+
+            <div class="md:col-span-3 flex gap-2 items-end">
+              <div class="flex-1">
+                <label for="set-default-warehouse" class="block text-xs font-bold text-slate-300 mb-1">Bodega Destino</label>
+                <input type="text" id="set-default-warehouse" placeholder="Tienda Principal" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100">
+              </div>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition-all shrink-0">
+                Guardar IA
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Sincronización en la Nube (Supabase) -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-extrabold text-slate-100 text-base">☁️ Sincronización en la Nube (Supabase PostgreSQL + Storage)</h3>
+              <p class="text-xs text-slate-400">Proyecto conectado: <span class="font-mono text-slate-300">uijaaahbftbjxfbqgrvp.supabase.co</span>. Mantiene respaldo local offline y sincroniza en la nube al iniciar sesión.</p>
+            </div>
+            <span id="set-supa-status" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">Modo Local</span>
+          </div>
+
+          <div id="supa-auth-form-box" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <div class="md:col-span-4">
+              <label for="supa-auth-email" class="block text-xs font-bold text-slate-300 mb-1">Correo de Administrador</label>
+              <input type="email" id="supa-auth-email" autocomplete="email" placeholder="admin@tienda.com" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100">
+            </div>
+            <div class="md:col-span-4">
+              <label for="supa-auth-password" class="block text-xs font-bold text-slate-300 mb-1">Contraseña (mín. 6 caracteres)</label>
+              <input type="password" id="supa-auth-password" autocomplete="current-password" placeholder="••••••" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100">
+            </div>
+            <div class="md:col-span-4 flex flex-wrap gap-2">
+              <button type="button" onclick="SupabaseSync.signIn(false)" class="flex-1 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-md transition-all">
+                Iniciar Sesión Nube
+              </button>
+              <button type="button" onclick="SupabaseSync.signIn(true)" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition-all">
+                Crear Cuenta Admin
+              </button>
+            </div>
+          </div>
+
+          <div id="supa-connected-box" class="hidden flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-950 border border-emerald-500/20 rounded-2xl p-4">
+            <div class="text-xs">
+              <span class="text-slate-400">Sesión activa: </span>
+              <strong id="supa-user-email" class="text-emerald-300 font-mono"></strong>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="SupabaseSync.pushAllToCloud()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition-all">
+                ⬆️ Sincronizar Todo a Supabase
+              </button>
+              <button type="button" onclick="SupabaseSync.signOut()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-rose-300 font-bold text-xs">
+                Cerrar Sesión Nube
               </button>
             </div>
           </div>
@@ -1684,15 +1842,76 @@
     </div>
   </div>
 
+  <!-- ========================================== -->
+  <!-- MODAL OCR INTELIGENTE SPLIT-SCREEN         -->
+  <!-- ========================================== -->
+  <div id="ocr-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-2 sm:p-4 hidden">
+    <div class="bg-slate-900 border border-slate-750 rounded-3xl w-full max-w-6xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between gap-3 bg-slate-900">
+        <div>
+          <h3 class="text-base sm:text-lg font-extrabold text-slate-100">📷 Escáner Inteligente de Facturas y Órdenes de Compra</h3>
+          <p id="ocr-modal-subtitle" class="text-[11px] text-slate-400">Captura o carga tu documento para extraer datos con IA.</p>
+        </div>
+        <button type="button" aria-label="Cerrar escáner OCR" onclick="PurchasesOCR.closeModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm">✕</button>
+      </div>
+      <div id="ocr-modal-body" class="flex-1 overflow-y-auto">
+        <!-- Renderizado dinámico por PurchasesOCR -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL VISOR DE DOCUMENTO ADJUNTO -->
+  <div id="attachment-preview-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-4 hidden">
+    <div class="bg-slate-900 border border-slate-750 rounded-3xl w-full max-w-4xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-base font-extrabold text-slate-100">📎 Documento Adjunto de Compra / OC</h3>
+        <button type="button" aria-label="Cerrar visor" onclick="document.getElementById('attachment-preview-modal').classList.add('hidden')" class="px-3 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">Cerrar</button>
+      </div>
+      <div id="attachment-preview-content" class="bg-slate-950 rounded-2xl p-3 border border-slate-800"></div>
+    </div>
+  </div>
+
+  <!-- MODAL KARDEX / MOVIMIENTOS DE INVENTARIO -->
+  <div id="kardex-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-4 hidden">
+    <div class="bg-slate-900 border border-slate-750 rounded-3xl w-full max-w-5xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-100">📋 Kardex — Historial de Entradas y Movimientos</h3>
+          <p class="text-[11px] text-slate-400">Trazabilidad de ingresos por facturas de compra y cambios de stock/costo.</p>
+        </div>
+        <button type="button" aria-label="Cerrar Kardex" onclick="document.getElementById('kardex-modal').classList.add('hidden')" class="px-3 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">Cerrar</button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-4">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-850 border-b border-slate-750 text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">
+              <th class="py-2 px-3">Fecha</th>
+              <th class="py-2 px-3">Tipo</th>
+              <th class="py-2 px-3">Referencia</th>
+              <th class="py-2 px-3">Producto</th>
+              <th class="py-2 px-3 text-center">Cant.</th>
+              <th class="py-2 px-3 text-center">Stock</th>
+              <th class="py-2 px-3 text-right">Costo Unit.</th>
+            </tr>
+          </thead>
+          <tbody id="kardex-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <!-- Scripts del Sistema -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="data/seed-data.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/db.js"></script>
   <script src="js/auth.js"></script>
+  <script src="js/supabase-sync.js"></script>
   <script src="js/pos.js"></script>
   <script src="js/inventory.js"></script>
   <script src="js/prices.js"></script>
   <script src="js/purchases.js"></script>
+  <script src="js/purchases-ocr.js"></script>
   <script src="js/credit.js"></script>
   <script src="js/reports.js"></script>
   <script src="js/routes.js"></script>

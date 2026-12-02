@@ -194,7 +194,7 @@ const App = {
     const statusBadge = document.getElementById("set-ai-status");
 
     if (keyInput) keyInput.value = store.geminiApiKey || "";
-    if (modelSelect) modelSelect.value = store.geminiModel || "gemini-2.5-flash";
+    if (modelSelect) modelSelect.value = store.geminiModel || "gemini-3.5-flash-lite";
     if (costModeSelect) costModeSelect.value = store.costUpdateMode || "last";
     if (warehouseInput) warehouseInput.value = store.defaultWarehouse || "Tienda Principal";
     if (statusBadge) {
@@ -232,7 +232,7 @@ const App = {
     if (!Auth.isAdmin()) return;
 
     const apiKey = (document.getElementById("set-gemini-key")?.value || "").trim();
-    const geminiModel = document.getElementById("set-gemini-model")?.value || "gemini-2.5-flash";
+    const geminiModel = document.getElementById("set-gemini-model")?.value || "gemini-3.5-flash-lite";
     const costUpdateMode = document.getElementById("set-cost-mode")?.value || "last";
     const defaultWarehouse = (document.getElementById("set-default-warehouse")?.value || "").trim() || "Tienda Principal";
 

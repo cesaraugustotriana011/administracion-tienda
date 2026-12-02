@@ -31,8 +31,9 @@ const DB = {
       safe.store.geminiApiKey = "";
       changed = true;
     }
-    if (!safe.store.geminiModel) {
-      safe.store.geminiModel = "gemini-2.5-flash";
+    const deprecatedModels = new Set(["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash", "gemini-3.5-flash"]);
+    if (!safe.store.geminiModel || deprecatedModels.has(safe.store.geminiModel)) {
+      safe.store.geminiModel = "gemini-3.5-flash-lite";
       changed = true;
     }
     if (!safe.store.costUpdateMode) {

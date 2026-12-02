@@ -278,7 +278,9 @@ const PurchasesOCR = {
 
     const store = DB.getStoreInfo();
     const apiKey = (store.geminiApiKey || "").trim();
-    const model = (store.geminiModel || "gemini-2.5-flash").trim();
+    const rawModel = (store.geminiModel || "gemini-3.5-flash-lite").trim();
+    const deprecated = new Set(["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash", "gemini-3.5-flash"]);
+    const model = deprecated.has(rawModel) ? "gemini-3.5-flash-lite" : rawModel;
 
     if (!apiKey) {
       this.showUploadError(

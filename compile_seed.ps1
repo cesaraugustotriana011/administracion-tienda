@@ -311,7 +311,8 @@ $seedObj = [PSCustomObject]@{
         [PSCustomObject]@{
             id = "u-admin"
             username = "admin"
-            password = "password123"
+            passwordHash = ""
+            salt = ""
             name = "Administrador BRIAV32"
             role = "admin"
             phone = "310 987 6543"
@@ -321,7 +322,8 @@ $seedObj = [PSCustomObject]@{
         [PSCustomObject]@{
             id = "u-ventas"
             username = "ventas"
-            password = "password123"
+            passwordHash = ""
+            salt = ""
             name = "Cajero / Ventas BRIAV32"
             role = "ventas"
             phone = "320 876 5432"

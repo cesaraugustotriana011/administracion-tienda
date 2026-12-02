@@ -31,69 +31,99 @@
   <!-- MODAL DE INICIO DE SESIÓN / SELECCIÓN ROL -->
   <!-- ========================================== -->
   <div id="login-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-4 hidden">
-    <div class="bg-slate-900 border border-slate-750 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl shadow-blue-500/10">
-      <div class="text-center mb-6">
-        <div class="w-16 h-16 rounded-2xl bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center justify-center text-3xl mx-auto mb-3">
+    <div class="bg-slate-900 border border-slate-750 rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-2xl shadow-blue-500/10 space-y-4">
+      <div class="text-center">
+        <div class="w-14 h-14 rounded-2xl bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center justify-center text-3xl mx-auto mb-2.5">
           🏪
         </div>
         <h2 class="text-2xl font-extrabold text-slate-100 tracking-tight">Tienda y Abarrotes</h2>
-        <p class="text-xs text-slate-400 mt-1">Sistema Integral de Administración y Punto de Venta</p>
+        <p class="text-xs text-slate-400 mt-1">Acceso seguro con Supabase Auth y respaldo local offline</p>
       </div>
 
-      <div id="login-error" class="hidden mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-semibold text-center"></div>
-
-      <form id="login-form" class="space-y-4">
-        <div>
-          <label class="block text-xs font-bold text-slate-300 mb-1.5 uppercase tracking-wider">Usuario</label>
-          <input 
-            type="text" 
-            id="login-username" 
-            required 
-            placeholder="admin o ventas"
-            class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-100 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-          >
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold text-slate-300 mb-1.5 uppercase tracking-wider">Contraseña</label>
-          <input 
-            type="password" 
-            id="login-password" 
-            required 
-            placeholder="••••••••"
-            class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-100 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-          >
-        </div>
-
-        <button 
-          type="submit" 
-          class="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow-lg shadow-blue-500/25 transition-all"
-        >
-          Iniciar Sesión
+      <!-- Selector de modo de acceso (Nube Principal vs Offline) -->
+      <div class="grid grid-cols-2 gap-1.5 bg-slate-950 p-1 rounded-2xl border border-slate-800">
+        <button type="button" id="login-tab-cloud" onclick="App.switchLoginTab('cloud')" class="py-2 px-3 rounded-xl text-xs font-extrabold bg-blue-600 text-white transition-all">
+          ☁️ Iniciar Sesión Nube
         </button>
-      </form>
+        <button type="button" id="login-tab-local" onclick="App.switchLoginTab('local')" class="py-2 px-3 rounded-xl text-xs font-bold text-slate-400 hover:text-slate-200 transition-all">
+          🔌 Offline / Local
+        </button>
+      </div>
 
-      <!-- Botones de acceso rápido para pruebas -->
-      <div class="mt-6 pt-5 border-t border-slate-800">
-        <p class="text-[11px] text-slate-500 text-center uppercase tracking-wider font-bold mb-2.5">Acceso Rápido de Prueba</p>
-        <div class="grid grid-cols-2 gap-2">
-          <button 
-            type="button" 
-            id="btn-quick-admin" 
-            class="p-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 text-amber-300 text-xs font-bold transition-all text-left flex flex-col"
-          >
-            <span class="text-sm">👑 Admin</span>
-            <span class="text-[10px] text-amber-400/80 font-normal mt-0.5">Control total</span>
-          </button>
+      <div id="login-error" class="hidden p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-semibold text-center"></div>
 
-          <button 
-            type="button" 
-            id="btn-quick-ventas" 
-            class="p-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 text-emerald-300 text-xs font-bold transition-all text-left flex flex-col"
-          >
-            <span class="text-sm">⚡ Ventas</span>
-            <span class="text-[10px] text-emerald-400/80 font-normal mt-0.5">POS y fiados</span>
+      <!-- ENTRADA PRINCIPAL: SUPABASE AUTH -->
+      <div id="login-cloud-panel" class="space-y-3.5">
+        <form id="login-cloud-form" class="space-y-3">
+          <div>
+            <label for="login-cloud-email" class="block text-xs font-bold text-slate-300 mb-1 uppercase tracking-wider">Correo (Supabase Auth)</label>
+            <input type="email" id="login-cloud-email" required autocomplete="email" placeholder="admin@tienda.com" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-100 focus:outline-none focus:border-blue-500">
+          </div>
+          <div>
+            <label for="login-cloud-password" class="block text-xs font-bold text-slate-300 mb-1 uppercase tracking-wider">Contraseña</label>
+            <input type="password" id="login-cloud-password" required minlength="6" autocomplete="current-password" placeholder="••••••••" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-100 focus:outline-none focus:border-blue-500">
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+            <button type="submit" class="py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg shadow-blue-500/25 transition-all">
+              Iniciar Sesión Nube
+            </button>
+            <button type="button" onclick="App.handleCloudSignUp()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition-all">
+              Crear Cuenta Admin
+            </button>
+          </div>
+        </form>
+        <p class="text-[11px] text-slate-400 text-center">Sincroniza productos, ventas, compras y fiados entre dispositivos.</p>
+      </div>
+
+      <!-- ENTRADA SECUNDARIA: OFFLINE / LOCAL -->
+      <div id="login-local-panel" class="hidden space-y-3.5">
+        <div id="login-offline-notice" class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-[11px]">
+          🔌 Acceso offline: disponible para trabajar sin internet después del primer ingreso nube o configurando clave local.
+        </div>
+
+        <!-- Primer arranque local sin contraseña de admin -->
+        <form id="login-setup-admin-form" class="hidden space-y-3 bg-slate-950 p-3.5 rounded-2xl border border-blue-500/30">
+          <p class="text-xs font-extrabold text-blue-300">Primer arranque: crea la contraseña local de Administrador</p>
+          <div>
+            <label for="setup-admin-password" class="block text-[11px] font-bold text-slate-300 mb-1">Nueva contraseña (mín. 6 caracteres)</label>
+            <input type="password" id="setup-admin-password" required minlength="6" autocomplete="new-password" placeholder="Crea una contraseña segura" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100">
+          </div>
+          <div>
+            <label for="setup-admin-confirm" class="block text-[11px] font-bold text-slate-300 mb-1">Confirmar contraseña</label>
+            <input type="password" id="setup-admin-confirm" required minlength="6" autocomplete="new-password" placeholder="Repite la contraseña" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100">
+          </div>
+          <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition-all">
+            Guardar Clave Admin y Entrar
           </button>
+        </form>
+
+        <!-- Login local estándar con SHA-256 + sal -->
+        <form id="login-form" class="space-y-3">
+          <div>
+            <label for="login-username" class="block text-xs font-bold text-slate-300 mb-1 uppercase tracking-wider">Usuario Local</label>
+            <input type="text" id="login-username" required autocomplete="username" placeholder="admin o ventas" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm font-medium text-slate-100 focus:outline-none focus:border-blue-500">
+          </div>
+          <div>
+            <label for="login-password" class="block text-xs font-bold text-slate-300 mb-1 uppercase tracking-wider">Contraseña Local</label>
+            <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm font-medium text-slate-100 focus:outline-none focus:border-blue-500">
+          </div>
+          <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm transition-all">
+            Entrar en Modo Offline
+          </button>
+        </form>
+
+        <div class="pt-3 border-t border-slate-800">
+          <p class="text-[10px] text-slate-500 text-center uppercase tracking-wider font-bold mb-2">Rellenar Solo Usuario</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btn-quick-admin" class="p-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 text-amber-300 text-xs font-bold transition-all text-left flex flex-col">
+              <span>👑 Admin</span>
+              <span class="text-[10px] text-amber-400/80 font-normal">Rellena usuario</span>
+            </button>
+            <button type="button" id="btn-quick-ventas" class="p-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 text-emerald-300 text-xs font-bold transition-all text-left flex flex-col">
+              <span>⚡ Ventas</span>
+              <span class="text-[10px] text-emerald-400/80 font-normal">Rellena usuario</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -125,7 +155,7 @@
 
         <!-- Perfil de Usuario y Opciones -->
         <div class="flex items-center gap-3">
-          <span id="header-cloud-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700" title="Estado de sincronización en la nube">
+          <span id="header-cloud-badge" onclick="if(typeof SupabaseSync!=='undefined' && SupabaseSync.isConnected()) SupabaseSync.syncNow()" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700" title="Estado de sincronización en la nube (clic para sincronizar)">
             💾 Local
           </span>
           <!-- Alarma de Reabastecimiento -->
@@ -1050,45 +1080,56 @@
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h3 class="font-extrabold text-slate-100 text-base">Inteligencia Artificial (OCR Facturas y OC)</h3>
-              <p class="text-xs text-slate-400">Configura tu API Key de Google Gemini para escanear fotos y PDFs de facturas directamente desde el navegador.</p>
+              <p class="text-xs text-slate-400">En producción usa la función segura del servidor (<span class="font-mono">/api/ocr-document</span>) sin guardar llaves en el navegador.</p>
             </div>
-            <span id="set-ai-status" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">Sin API Key</span>
+            <span id="set-ai-status" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Servidor seguro (/api/ocr-document)</span>
           </div>
 
-          <form onsubmit="App.saveAiSettings(event)" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <div class="md:col-span-5">
-              <label for="set-gemini-key" class="block text-xs font-bold text-slate-300 mb-1">Gemini API Key (almacenada localmente)</label>
-              <div class="flex gap-1.5">
-                <input type="password" id="set-gemini-key" autocomplete="off" placeholder="AIza..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-slate-100">
-                <button type="button" onclick="App.toggleGeminiKeyVisibility()" aria-label="Mostrar u ocultar API Key" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-300">👁️</button>
+          <form onsubmit="App.saveAiSettings(event)" class="space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+              <div class="md:col-span-3">
+                <label for="set-gemini-model" class="block text-xs font-bold text-slate-300 mb-1">Modelo (Respaldo Offline)</label>
+                <select id="set-gemini-model" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100">
+                  <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Recomendado)</option>
+                  <option value="gemini-3.6-flash">gemini-3.6-flash</option>
+                  <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+                </select>
               </div>
-            </div>
 
-            <div class="md:col-span-2">
-              <label for="set-gemini-model" class="block text-xs font-bold text-slate-300 mb-1">Modelo Vision</label>
-              <select id="set-gemini-model" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100">
-                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Recomendado)</option>
-                <option value="gemini-3.6-flash">gemini-3.6-flash</option>
-                <option value="gemini-3.8-flash">gemini-3.8-flash</option>
-              </select>
-            </div>
+              <div class="md:col-span-3">
+                <label for="set-cost-mode" class="block text-xs font-bold text-slate-300 mb-1">Actualización Costo</label>
+                <select id="set-cost-mode" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100">
+                  <option value="last">Último costo compra</option>
+                  <option value="weighted">Promedio ponderado</option>
+                </select>
+              </div>
 
-            <div class="md:col-span-2">
-              <label for="set-cost-mode" class="block text-xs font-bold text-slate-300 mb-1">Actualización Costo</label>
-              <select id="set-cost-mode" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100">
-                <option value="last">Último costo compra</option>
-                <option value="weighted">Promedio ponderado</option>
-              </select>
-            </div>
-
-            <div class="md:col-span-3 flex gap-2 items-end">
-              <div class="flex-1">
+              <div class="md:col-span-4">
                 <label for="set-default-warehouse" class="block text-xs font-bold text-slate-300 mb-1">Bodega Destino</label>
                 <input type="text" id="set-default-warehouse" placeholder="Tienda Principal" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100">
               </div>
-              <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition-all shrink-0">
-                Guardar IA
-              </button>
+
+              <div class="md:col-span-2 flex justify-end">
+                <button type="submit" class="w-full px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition-all">
+                  Guardar IA
+                </button>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-800 space-y-2.5">
+              <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                <input type="checkbox" id="set-ocr-offline-mode" onchange="App.toggleOfflineAiMode(this.checked)" class="w-4 h-4 rounded bg-slate-800 border-slate-700 text-amber-500">
+                <span class="text-xs font-bold text-slate-200">Modo local (sin nube)</span>
+                <span class="text-[11px] text-slate-400">— desactivado por defecto</span>
+              </label>
+
+              <div id="set-ocr-offline-box" class="hidden p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2">
+                <p class="text-xs font-semibold text-amber-200">⚠️ Aviso: la llave queda guardada en este navegador; úsalo solo sin internet.</p>
+                <div class="flex gap-1.5 max-w-lg">
+                  <input type="password" id="set-gemini-key" autocomplete="off" placeholder="Pega tu llave local solo para uso sin servidor..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-slate-100">
+                  <button type="button" onclick="App.toggleGeminiKeyVisibility()" aria-label="Mostrar u ocultar llave local" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-300">👁️</button>
+                </div>
+              </div>
             </div>
           </form>
         </div>
@@ -1123,13 +1164,16 @@
           </div>
 
           <div id="supa-connected-box" class="hidden flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-950 border border-emerald-500/20 rounded-2xl p-4">
-            <div class="text-xs">
-              <span class="text-slate-400">Sesión activa: </span>
-              <strong id="supa-user-email" class="text-emerald-300 font-mono"></strong>
+            <div class="text-xs space-y-0.5">
+              <div>
+                <span class="text-slate-400">Sesión activa: </span>
+                <strong id="supa-user-email" class="text-emerald-300 font-mono"></strong>
+              </div>
+              <div id="set-supa-last-sync" class="text-[11px] text-slate-400"></div>
             </div>
             <div class="flex flex-wrap gap-2">
-              <button type="button" onclick="SupabaseSync.pushAllToCloud()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition-all">
-                ⬆️ Sincronizar Todo a Supabase
+              <button type="button" onclick="SupabaseSync.syncNow()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition-all">
+                🔄 Sincronizar ahora
               </button>
               <button type="button" onclick="SupabaseSync.signOut()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-rose-300 font-bold text-xs">
                 Cerrar Sesión Nube

@@ -6,8 +6,11 @@ Desktop.ini
 
 # Variables de entorno y secretos
 .env
-.env.local
-.env.*.local
+.env.*
+
+# Vercel y respaldos locales
+.vercel/
+RESPALDO*/
 
 # Dependencias (si se agregan en el futuro)
 node_modules/

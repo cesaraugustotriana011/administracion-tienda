@@ -1,4 +1,4 @@
-﻿// Base de Datos de la Tienda de Barrio / Brigada de Aviación BRIAV32
+// Base de Datos de la Tienda de Barrio / Brigada de Aviación BRIAV32
 const SEED_DATA = {
     "store":  {
                   "name":  "Tienda y Abarrotes BRIAV32",
@@ -15,7 +15,8 @@ const SEED_DATA = {
                   {
                       "id":  "u-admin",
                       "username":  "admin",
-                      "password":  "password123",
+                      "passwordHash": "",
+                      "salt": "",
                       "name":  "Administrador BRIAV32",
                       "role":  "admin",
                       "phone":  "310 987 6543",
@@ -25,7 +26,8 @@ const SEED_DATA = {
                   {
                       "id":  "u-ventas",
                       "username":  "ventas",
-                      "password":  "password123",
+                      "passwordHash": "",
+                      "salt": "",
                       "name":  "Cajero / Ventas BRIAV32",
                       "role":  "ventas",
                       "phone":  "320 876 5432",

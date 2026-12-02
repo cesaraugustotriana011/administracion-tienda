@@ -245,71 +245,33 @@ const PurchasesOCR = {
     });
   },
 
-  optimizeImageDataUrl(dataUrl, originalMime) {
+  optimizeImageDataUrl(dataUrl) {
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => {
-        const maxDim = 1800;
+        const maxWidth = 1600;
         let { width, height } = img;
-        if (width <= maxDim && height <= maxDim && dataUrl.length < 1800000) {
-          resolve({ dataUrl, mimeType: originalMime });
-          return;
+        if (width > maxWidth) {
+          height = Math.round(height * (maxWidth / width));
+          width = maxWidth;
         }
-        const scale = Math.min(1, maxDim / Math.max(width, height));
         const canvas = document.createElement("canvas");
-        canvas.width = Math.round(width * scale);
-        canvas.height = Math.round(height * scale);
+        canvas.width = width;
+        canvas.height = height;
         const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const outMime = originalMime === "image/png" ? "image/png" : "image/jpeg";
-        const outUrl = canvas.toDataURL(outMime, 0.86);
-        resolve({ dataUrl: outUrl, mimeType: outMime });
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        const outUrl = canvas.toDataURL("image/jpeg", 0.8);
+        resolve({ dataUrl: outUrl, mimeType: "image/jpeg" });
       };
       img.onerror = reject;
       img.src = dataUrl;
     });
   },
 
-  async processDocumentWithAI() {
-    if (!this.state.fileInfo) {
-      alert("Primero selecciona o toma una foto de la factura o PDF.");
-      return;
-    }
-
-    const store = DB.getStoreInfo();
-    const apiKey = (store.geminiApiKey || "").trim();
-    const rawModel = (store.geminiModel || "gemini-3.5-flash-lite").trim();
-    const deprecated = new Set(["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash", "gemini-3.5-flash"]);
-    const model = deprecated.has(rawModel) ? "gemini-3.5-flash-lite" : rawModel;
-
-    if (!apiKey) {
-      this.showUploadError(
-        "No hay una API Key de Gemini configurada. Configúrala en la pestaña 'Tienda y Usuarios' o continúa ingresando los datos manualmente en la pantalla dividida.",
-        true
-      );
-      return;
-    }
-
-    this.state.step = "loading";
-    this.renderModal();
-
-    try {
-      const extracted = await this.callGeminiVision(apiKey, model, this.state.fileInfo, this.state.documentType);
-      this.applyExtractedData(extracted);
-      this.state.step = "review";
-      this.renderModal();
-      StoreAudio.success();
-    } catch (err) {
-      console.error("Error en extracción OCR:", err);
-      this.state.step = "upload";
-      this.renderModal();
-      this.showUploadError(err.message || "Error inesperado al procesar el documento con Gemini.", false);
-    }
-  },
-
-  async callGeminiVision(apiKey, model, fileInfo, requestedType) {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const prompt = [
+  buildExtractionPrompt(requestedType) {
+    return [
       "Eres un especialista contable y de inventarios para una tienda de abarrotes/minimercado.",
       `El usuario indicó como tipo esperado: ${requestedType}. Si el documento dice claramente lo contrario, usa el tipo real del documento ("FACTURA" o "ORDEN_COMPRA").`,
       "Extrae con máxima precisión el encabezado, proveedor, totales y cada línea de detalle.",
@@ -319,6 +281,113 @@ const PurchasesOCR = {
       "3. Si un campo de texto no existe o es ilegible, devuelve ''. Si un número no aparece, devuelve 0.",
       "4. Si la imagen está borrosa, cortada, arrugada o hay números dudosos, marca calidad_lectura como 'REGULAR' o 'BORROSA_O_INCOMPLETA' y explica exactamente qué revisar en advertencias."
     ].join("\n");
+  },
+
+  async processDocumentWithAI() {
+    if (!this.state.fileInfo) {
+      alert("Primero selecciona o toma una foto de la factura o PDF.");
+      return;
+    }
+
+    // Límite aproximado de Vercel Serverless (~4.5 MB cuerpo JSON)
+    if ((this.state.fileInfo.base64 || "").length > 3300000) {
+      this.showUploadError(
+        "El archivo supera el límite de ~4.5 MB permitido por el servidor. Sube una imagen más ligera o un PDF comprimido.",
+        false
+      );
+      return;
+    }
+
+    const store = DB.getStoreInfo();
+    const useOfflineMode = Boolean(store.offlineMode);
+
+    if (useOfflineMode && !(store.geminiApiKey || "").trim()) {
+      this.showUploadError(
+        "El Modo local (sin nube) está activado, pero no ingresaste una llave local en 'Tienda y Usuarios'.",
+        true
+      );
+      return;
+    }
+
+    this.state.step = "loading";
+    this.renderModal();
+
+    try {
+      const extracted = useOfflineMode
+        ? await this.callOfflineGeminiVision(store, this.state.fileInfo, this.state.documentType)
+        : await this.callServerOCR(this.state.fileInfo, this.state.documentType);
+
+      this.applyExtractedData(extracted);
+      this.state.step = "review";
+      this.renderModal();
+      StoreAudio.success();
+    } catch (err) {
+      console.error("Error en extracción OCR:", err);
+      this.state.step = "upload";
+      this.renderModal();
+      this.showUploadError(err.message || "Error inesperado al procesar el documento.", useOfflineMode);
+    }
+  },
+
+  async callServerOCR(fileInfo, requestedType) {
+    const prompt = this.buildExtractionPrompt(requestedType);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 50000);
+
+    let response;
+    try {
+      response = await fetch("/api/ocr-document", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          imagenBase64: fileInfo.base64,
+          mimeType: fileInfo.mimeType,
+          prompt,
+          responseSchema: this.getResponseSchema()
+        })
+      });
+    } catch (netErr) {
+      clearTimeout(timeoutId);
+      if (netErr.name === "AbortError") {
+        throw new Error("Tiempo de espera agotado (50s) al procesar en el servidor.");
+      }
+      throw new Error("Sin conexión con el servidor (/api/ocr-document). Si trabajas sin internet, activa 'Modo local (sin nube)' en Tienda y Usuarios o continúa manualmente.");
+    }
+    clearTimeout(timeoutId);
+
+    if (response.status === 404) {
+      throw new Error("La función /api/ocr-document solo está disponible desplegada en Vercel (en servidor local estático usa 'Saltar IA y Llenar Manual').");
+    }
+
+    let payload = null;
+    try {
+      payload = await response.json();
+    } catch (_) {}
+
+    if (!response.ok) {
+      throw new Error(payload?.error || `Error del servidor OCR (HTTP ${response.status}).`);
+    }
+
+    const rawText = payload?.texto;
+    if (!rawText) {
+      throw new Error("El servidor OCR no devolvió texto estructurado.");
+    }
+
+    try {
+      return JSON.parse(rawText);
+    } catch (_) {
+      throw new Error("La respuesta OCR no tuvo un JSON válido. Edita manualmente los datos.");
+    }
+  },
+
+  async callOfflineGeminiVision(store, fileInfo, requestedType) {
+    const apiKey = (store.geminiApiKey || "").trim();
+    const rawModel = (store.geminiModel || "gemini-3.5-flash-lite").trim();
+    const deprecated = new Set(["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash", "gemini-3.5-flash"]);
+    const model = deprecated.has(rawModel) ? "gemini-3.5-flash-lite" : rawModel;
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const prompt = this.buildExtractionPrompt(requestedType);
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 45000);
@@ -354,9 +423,9 @@ const PurchasesOCR = {
     } catch (netErr) {
       clearTimeout(timeoutId);
       if (netErr.name === "AbortError") {
-        throw new Error("Tiempo de espera agotado (45s). Verifica tu conexión o usa una imagen más ligera.");
+        throw new Error("Tiempo de espera agotado (45s).");
       }
-      throw new Error("Sin conexión o bloqueo de red al contactar la API de Gemini. Puedes continuar manualmente.");
+      throw new Error("Sin conexión de red al contactar Gemini. Puedes continuar manualmente.");
     }
     clearTimeout(timeoutId);
 
@@ -366,25 +435,19 @@ const PurchasesOCR = {
         const errJson = await response.json();
         apiMsg = errJson?.error?.message || apiMsg;
       } catch (_) {}
-      if (response.status === 400 || response.status === 401 || response.status === 403) {
-        throw new Error(`Error de autenticación o configuración con Gemini (${apiMsg}). Revisa tu API Key en Tienda y Usuarios.`);
-      }
-      if (response.status === 429) {
-        throw new Error("Límite de solicitudes de Gemini alcanzado (429). Espera unos segundos o continúa manualmente.");
-      }
       throw new Error(`No se pudo procesar el documento (${apiMsg}).`);
     }
 
     const payload = await response.json();
     const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!rawText) {
-      throw new Error("Gemini no devolvió contenido estructurado. Intenta una foto más nítida o continúa manualmente.");
+      throw new Error("Gemini no devolvió contenido estructurado.");
     }
 
     try {
       return JSON.parse(rawText);
     } catch (_) {
-      throw new Error("La respuesta de IA no tuvo un JSON válido. Intenta nuevamente o edita manualmente.");
+      throw new Error("La respuesta de IA no tuvo un JSON válido.");
     }
   },
 
@@ -671,20 +734,25 @@ const PurchasesOCR = {
     const f = this.state.fileInfo;
     const isFactura = this.state.documentType === "FACTURA";
     const store = DB.getStoreInfo();
+    const isOffline = Boolean(store.offlineMode);
     const hasKey = Boolean((store.geminiApiKey || "").trim());
 
     body.innerHTML = `
       <div class="p-5 sm:p-6 space-y-5">
         <div id="ocr-upload-error" class="hidden p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-semibold"></div>
 
-        ${!hasKey ? `
+        ${isOffline && !hasKey ? `
           <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <span>ℹ️ Aún no has guardado una API Key de Gemini en <strong>Tienda y Usuarios</strong>. Puedes configurarla ahora o usar captura manual.</span>
+            <span>⚠️ Tienes activo el <strong>Modo local (sin nube)</strong> pero falta la llave en <strong>Tienda y Usuarios</strong>.</span>
             <button type="button" onclick="PurchasesOCR.closeModal(); App.switchTab('settings');" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 font-bold shrink-0">
               Ir a Ajustes IA
             </button>
           </div>
-        ` : ""}
+        ` : `
+          <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-300 text-[11px] flex items-center justify-between gap-2">
+            <span>${isOffline ? "🔌 Modo local (sin nube): llama directo usando tu llave local." : "🔒 Modo seguro en servidor: las imágenes se procesan vía /api/ocr-document sin exponer llaves en el navegador."}</span>
+          </div>
+        `}
 
         <!-- 1. Tipo de documento -->
         <div>

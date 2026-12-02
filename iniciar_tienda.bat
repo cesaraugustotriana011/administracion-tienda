@@ -9,8 +9,8 @@ start "" "%~dp0index.html"
 echo.
 echo Sistema iniciado con exito.
 echo.
-echo USUARIOS POR DEFECTO:
-echo   - Administrador:         usuario: admin     / clave: password123
-echo   - Cajero/Ventas:         usuario: ventas    / clave: password123
+echo INICIO DE SESION:
+echo   - Principal:  Iniciar Sesion Nube (Supabase Auth)
+echo   - Offline:    Modo local (en el primer arranque se solicita crear la clave del Administrador)
 echo ==========================================================
 exit

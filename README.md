@@ -15,12 +15,12 @@ Sistema integral y ágil desarrollado a la medida de una **tienda de barrio / ab
 
 El sistema incluye dos perfiles preconfigurados listos para operar y probar:
 
-| Rol | Usuario | Contraseña | Permisos y Alcance |
+| Rol | Usuario | Acceso | Permisos y Alcance |
 | :--- | :--- | :--- | :--- |
-| **👑 Administrador** | `admin` | `password123` | **Control Total:** Acceso a todos los módulos, fijación de precios, margen de ganancias, costos de compra, registro de compras a proveedores, creación/edición de productos, arqueo financiero, anulación de ventas, gestión de colaboradores y copias de seguridad. |
-| **⚡ Ventas / Caja** | `ventas` | `password123` | **Operación de Caja:** Punto de venta ágil (cobro en efectivo, Nequi/Daviplata o fiado), emisión de tickets, consulta rápida de existencias y precios al público (costos y márgenes ocultos por seguridad), y abonos a la libreta de fiados. |
+| **👑 Administrador** | Cuenta Supabase Auth / `admin` local | **Supabase Auth** (principal) o clave local creada en el primer arranque (SHA-256 + sal) | **Control Total:** Acceso a todos los módulos, fijación de precios, margen de ganancias, costos de compra, registro de compras a proveedores, creación/edición de productos, arqueo financiero, anulación de ventas, gestión de colaboradores y copias de seguridad. |
+| **⚡ Ventas / Caja** | Asignado por Admin (`ventas`) | Clave asignada por el Administrador (almacenada con hash SHA-256 + sal) | **Operación de Caja:** Punto de venta ágil (cobro en efectivo, Nequi/Daviplata o fiado), emisión de tickets, consulta rápida de existencias y precios al público (costos y márgenes ocultos por seguridad), y abonos a la libreta de fiados. |
 
-> 💡 *En la pantalla de inicio de sesión dispones de botones de **Acceso Rápido de Prueba** para alternar entre el Administrador y la Cajera con un solo clic.*
+> 💡 *En el primer arranque local sin contraseña configurada, el sistema solicita crear la clave del Administrador y la guarda únicamente como hash SHA-256 con sal en `localStorage`.*
 
 ---
 

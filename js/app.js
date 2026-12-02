@@ -16,6 +16,91 @@ const App = {
     if (typeof SupabaseSync !== "undefined") {
       SupabaseSync.init();
     }
+    if (!currentUser) {
+      this.refreshLoginModalState();
+    }
+  },
+
+  switchLoginTab(mode) {
+    const cloudBtn = document.getElementById("login-tab-cloud");
+    const localBtn = document.getElementById("login-tab-local");
+    const cloudPanel = document.getElementById("login-cloud-panel");
+    const localPanel = document.getElementById("login-local-panel");
+    if (!cloudPanel || !localPanel) return;
+
+    this.hideLoginError();
+    const isCloud = mode !== "local";
+    cloudPanel.classList.toggle("hidden", !isCloud);
+    localPanel.classList.toggle("hidden", isCloud);
+
+    if (cloudBtn && localBtn) {
+      cloudBtn.className = isCloud
+        ? "py-2 px-3 rounded-xl text-xs font-extrabold bg-blue-600 text-white transition-all"
+        : "py-2 px-3 rounded-xl text-xs font-bold text-slate-400 hover:text-slate-200 transition-all";
+      localBtn.className = !isCloud
+        ? "py-2 px-3 rounded-xl text-xs font-extrabold bg-blue-600 text-white transition-all"
+        : "py-2 px-3 rounded-xl text-xs font-bold text-slate-400 hover:text-slate-200 transition-all";
+    }
+    if (!isCloud) {
+      this.refreshLoginModalState();
+    }
+  },
+
+  refreshLoginModalState() {
+    const setupForm = document.getElementById("login-setup-admin-form");
+    const localForm = document.getElementById("login-form");
+    const notice = document.getElementById("login-offline-notice");
+    const hasAdmin = Auth.hasLocalAdminConfigured();
+    const hasCloud = Auth.hasCloudVerified();
+
+    if (setupForm && localForm) {
+      setupForm.classList.toggle("hidden", hasAdmin);
+      localForm.classList.toggle("hidden", !hasAdmin);
+    }
+    if (notice) {
+      notice.textContent = hasCloud
+        ? "🔌 Modo offline: este navegador ya completó ingreso nube y puede trabajar localmente."
+        : "🔌 La entrada principal es Iniciar Sesión Nube (Supabase). Usa acceso local solo si estás sin internet.";
+    }
+  },
+
+  showLoginError(message) {
+    const errEl = document.getElementById("login-error");
+    if (errEl) {
+      errEl.textContent = message;
+      errEl.classList.remove("hidden");
+    }
+  },
+
+  hideLoginError() {
+    const errEl = document.getElementById("login-error");
+    if (errEl) errEl.classList.add("hidden");
+  },
+
+  async handleCloudAuthSubmit(isSignUp = false) {
+    if (typeof SupabaseSync === "undefined" || !SupabaseSync.client) {
+      this.showLoginError("No hay conexión con Supabase. Usa la pestaña 'Offline / Local' si estás sin internet.");
+      return;
+    }
+    const email = (document.getElementById("login-cloud-email")?.value || "").trim();
+    const password = (document.getElementById("login-cloud-password")?.value || "").trim();
+    this.hideLoginError();
+
+    const res = await SupabaseSync.signInWithCredentials(email, password, isSignUp);
+    if (!res.success) {
+      StoreAudio.alert();
+      this.showLoginError(res.message || "No se pudo autenticar en Supabase.");
+      return;
+    }
+
+    Auth.loginWithCloudSession(res.user, res.role || "admin");
+    StoreAudio.success();
+    this.initModules();
+    this.switchTab("pos");
+  },
+
+  async handleCloudSignUp() {
+    await this.handleCloudAuthSubmit(true);
   },
 
   initModules() {
@@ -42,46 +127,83 @@ const App = {
       });
     });
 
-    // Formulario de login
-    const loginForm = document.getElementById("login-form");
-    if (loginForm) {
-      loginForm.addEventListener("submit", (e) => {
+    // Formulario de login nube (Supabase Auth - entrada principal)
+    const cloudLoginForm = document.getElementById("login-cloud-form");
+    if (cloudLoginForm) {
+      cloudLoginForm.addEventListener("submit", async (e) => {
         e.preventDefault();
-        const u = document.getElementById("login-username").value;
-        const p = document.getElementById("login-password").value;
-        const res = Auth.login(u, p);
+        await this.handleCloudAuthSubmit(false);
+      });
+    }
+
+    // Primer arranque local: creación de contraseña de Administrador
+    const setupAdminForm = document.getElementById("login-setup-admin-form");
+    if (setupAdminForm) {
+      setupAdminForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const pass = document.getElementById("setup-admin-password").value;
+        const conf = document.getElementById("setup-admin-confirm").value;
+        const res = await Auth.setupInitialAdminPassword(pass, conf);
         if (res.success) {
           StoreAudio.success();
+          this.hideLoginError();
           this.initModules();
           this.switchTab("pos");
         } else {
           StoreAudio.alert();
-          const errEl = document.getElementById("login-error");
-          if (errEl) {
-            errEl.textContent = res.message;
-            errEl.classList.remove("hidden");
+          this.showLoginError(res.message);
+        }
+      });
+    }
+
+    // Formulario de login local offline (hash SHA-256 + sal)
+    const loginForm = document.getElementById("login-form");
+    if (loginForm) {
+      loginForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const u = document.getElementById("login-username").value;
+        const p = document.getElementById("login-password").value;
+        const res = await Auth.login(u, p);
+        if (res.success) {
+          StoreAudio.success();
+          this.hideLoginError();
+          this.initModules();
+          this.switchTab("pos");
+        } else {
+          StoreAudio.alert();
+          this.showLoginError(res.message);
+          if (res.needsSetup) {
+            this.refreshLoginModalState();
           }
         }
       });
     }
 
-    // Botones de acceso rápido para pruebas en el login
+    // Botones de acceso rápido: SOLO rellenan el usuario (nunca la contraseña)
     const btnQuickAdmin = document.getElementById("btn-quick-admin");
     const btnQuickVentas = document.getElementById("btn-quick-ventas");
 
     if (btnQuickAdmin) {
       btnQuickAdmin.addEventListener("click", () => {
-        document.getElementById("login-username").value = "admin";
-        document.getElementById("login-password").value = "password123";
-        loginForm.dispatchEvent(new Event("submit"));
+        const uEl = document.getElementById("login-username");
+        const pEl = document.getElementById("login-password");
+        if (uEl) uEl.value = "admin";
+        if (pEl) {
+          pEl.value = "";
+          pEl.focus();
+        }
       });
     }
 
     if (btnQuickVentas) {
       btnQuickVentas.addEventListener("click", () => {
-        document.getElementById("login-username").value = "ventas";
-        document.getElementById("login-password").value = "password123";
-        loginForm.dispatchEvent(new Event("submit"));
+        const uEl = document.getElementById("login-username");
+        const pEl = document.getElementById("login-password");
+        if (uEl) uEl.value = "ventas";
+        if (pEl) {
+          pEl.value = "";
+          pEl.focus();
+        }
       });
     }
 
@@ -188,21 +310,31 @@ const App = {
     if (footerInput) footerInput.value = store.ticketFooter || "";
 
     const keyInput = document.getElementById("set-gemini-key");
+    const offlineToggle = document.getElementById("set-ocr-offline-mode");
+    const offlineBox = document.getElementById("set-ocr-offline-box");
     const modelSelect = document.getElementById("set-gemini-model");
     const costModeSelect = document.getElementById("set-cost-mode");
     const warehouseInput = document.getElementById("set-default-warehouse");
     const statusBadge = document.getElementById("set-ai-status");
 
-    if (keyInput) keyInput.value = store.geminiApiKey || "";
+    const isOffline = Boolean(store.offlineMode);
+    if (offlineToggle) offlineToggle.checked = isOffline;
+    if (offlineBox) offlineBox.classList.toggle("hidden", !isOffline);
+    if (keyInput) keyInput.value = isOffline ? (store.geminiApiKey || "") : "";
     if (modelSelect) modelSelect.value = store.geminiModel || "gemini-3.5-flash-lite";
     if (costModeSelect) costModeSelect.value = store.costUpdateMode || "last";
     if (warehouseInput) warehouseInput.value = store.defaultWarehouse || "Tienda Principal";
     if (statusBadge) {
-      const configured = Boolean((store.geminiApiKey || "").trim());
-      statusBadge.textContent = configured ? "API Key configurada" : "Sin API Key";
-      statusBadge.className = configured
-        ? "px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-        : "px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30";
+      if (!isOffline) {
+        statusBadge.textContent = "Servidor seguro (/api/ocr-document)";
+        statusBadge.className = "px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+      } else {
+        const hasOfflineKey = Boolean((store.geminiApiKey || "").trim());
+        statusBadge.textContent = hasOfflineKey ? "Modo local (sin nube) activo" : "Modo local sin llave";
+        statusBadge.className = hasOfflineKey
+          ? "px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30"
+          : "px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30";
+      }
     }
     if (typeof SupabaseSync !== "undefined") {
       SupabaseSync.updateStatusUI();
@@ -227,16 +359,27 @@ const App = {
     alert("Datos del negocio guardados exitosamente.");
   },
 
+  toggleOfflineAiMode(enabled) {
+    const offlineBox = document.getElementById("set-ocr-offline-box");
+    if (offlineBox) offlineBox.classList.toggle("hidden", !enabled);
+    if (!enabled) {
+      const keyInput = document.getElementById("set-gemini-key");
+      if (keyInput) keyInput.value = "";
+    }
+  },
+
   saveAiSettings(e) {
     if (e) e.preventDefault();
     if (!Auth.isAdmin()) return;
 
-    const apiKey = (document.getElementById("set-gemini-key")?.value || "").trim();
+    const offlineMode = Boolean(document.getElementById("set-ocr-offline-mode")?.checked);
+    const apiKey = offlineMode ? (document.getElementById("set-gemini-key")?.value || "").trim() : "";
     const geminiModel = document.getElementById("set-gemini-model")?.value || "gemini-3.5-flash-lite";
     const costUpdateMode = document.getElementById("set-cost-mode")?.value || "last";
     const defaultWarehouse = (document.getElementById("set-default-warehouse")?.value || "").trim() || "Tienda Principal";
 
     DB.updateStoreInfo({
+      offlineMode,
       geminiApiKey: apiKey,
       geminiModel,
       costUpdateMode,
@@ -244,7 +387,7 @@ const App = {
     });
     this.loadStoreSettings();
     StoreAudio.success();
-    alert("Configuración de IA Multimodal y Compras guardada localmente.");
+    alert("Configuración de IA Multimodal y Compras guardada.");
   },
 
   toggleGeminiKeyVisibility() {
@@ -279,22 +422,45 @@ const App = {
           </span>
         </td>
         <td class="py-2.5 px-3 text-center">
-          ${u.username !== 'admin' ? `
-            <button 
-              type="button" 
-              onclick="App.deleteUser('${u.id}')"
-              class="text-rose-400 hover:text-rose-300 text-xs"
-              title="Eliminar usuario"
+          <div class="flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onclick="App.promptSetUserPassword('${u.id}', '${u.username}')"
+              class="text-blue-400 hover:text-blue-300 text-xs font-bold"
+              title="Asignar o cambiar contraseña local"
             >
-              🗑️
+              🔑
             </button>
-          ` : '<span class="text-slate-500 text-[10px]">Principal</span>'}
+            ${u.username !== 'admin' ? `
+              <button 
+                type="button" 
+                onclick="App.deleteUser('${u.id}')"
+                class="text-rose-400 hover:text-rose-300 text-xs"
+                title="Eliminar usuario"
+              >
+                🗑️
+              </button>
+            ` : '<span class="text-slate-500 text-[10px]">Principal</span>'}
+          </div>
         </td>
       </tr>
     `).join("");
   },
 
-  openNewUserModal() {
+  async promptSetUserPassword(userId, username) {
+    if (!Auth.isAdmin()) return;
+    const pass = prompt(`Nueva contraseña local para @${username} (mín. 6 caracteres):`);
+    if (!pass) return;
+    if (pass.trim().length < 6) {
+      alert("La contraseña debe tener al menos 6 caracteres.");
+      return;
+    }
+    await Auth.setUserPassword(userId, pass.trim());
+    StoreAudio.success();
+    alert(`Contraseña local actualizada (hash SHA-256 + sal) para @${username}.`);
+  },
+
+  async openNewUserModal() {
     const name = prompt("Nombre completo del colaborador:");
     if (!name || !name.trim()) return;
 
@@ -307,19 +473,26 @@ const App = {
       return;
     }
 
-    const password = prompt("Contraseña de acceso:");
-    if (!password || !password.trim()) return;
+    const password = prompt("Contraseña de acceso (mín. 6 caracteres):");
+    if (!password || password.trim().length < 6) {
+      alert("La contraseña debe tener al menos 6 caracteres.");
+      return;
+    }
 
     const isAdm = confirm("¿Tendrá rol de ADMINISTRADOR con acceso total a costos, compras y reportes?\n\n(Aceptar: Administrador | Cancelar: Ventas/Cajero)");
     const role = isAdm ? "admin" : "ventas";
+    const salt = Auth.generateSalt();
+    const passwordHash = await Auth.hashPassword(password.trim(), salt);
 
     DB.insert("users", {
       id: "u-" + Date.now(),
       name: name.trim(),
       username: username.trim().toLowerCase(),
-      password: password.trim(),
+      passwordHash,
+      salt,
       role: role,
       active: true,
+      updatedAt: new Date().toISOString(),
       createdAt: new Date().toISOString()
     });
 

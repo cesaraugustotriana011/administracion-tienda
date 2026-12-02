@@ -31,6 +31,10 @@ const DB = {
       safe.store.geminiApiKey = "";
       changed = true;
     }
+    if (safe.store.offlineMode === undefined) {
+      safe.store.offlineMode = false;
+      changed = true;
+    }
     const deprecatedModels = new Set(["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash", "gemini-3.5-flash"]);
     if (!safe.store.geminiModel || deprecatedModels.has(safe.store.geminiModel)) {
       safe.store.geminiModel = "gemini-3.5-flash-lite";
@@ -93,11 +97,13 @@ const DB = {
     }
   },
 
-  saveData(data) {
+  saveData(data, options = {}) {
     try {
       const normalized = this.ensureSchema(data).data;
       localStorage.setItem(this.KEY, JSON.stringify(normalized));
-      window.dispatchEvent(new CustomEvent("tienda-db-updated", { detail: { timestamp: Date.now() } }));
+      window.dispatchEvent(new CustomEvent("tienda-db-updated", {
+        detail: { timestamp: Date.now(), skipCloudSync: Boolean(options.skipCloudSync) }
+      }));
       return true;
     } catch (e) {
       console.error("Error al guardar en base de datos:", e);
@@ -107,11 +113,11 @@ const DB = {
   },
 
   // Ejecuta múltiples mutaciones sobre una copia atómica y persiste una sola vez
-  runTransaction(mutator) {
+  runTransaction(mutator, options = {}) {
     const current = this.getData();
     const draft = JSON.parse(JSON.stringify(current));
     const result = mutator(draft);
-    const saved = this.saveData(draft);
+    const saved = this.saveData(draft, options);
     if (!saved) {
       throw new Error("No se pudo confirmar la transacción en almacenamiento local.");
     }
@@ -134,6 +140,9 @@ const DB = {
     if (!item.id) {
       item.id = collection.substring(0, 3) + "-" + Date.now();
     }
+    if (!item.updatedAt) {
+      item.updatedAt = new Date().toISOString();
+    }
     data[collection].unshift(item); // Agregar al principio
     this.saveData(data);
     return item;
@@ -145,7 +154,11 @@ const DB = {
     const index = data[collection].findIndex(item => String(item.id) === String(id));
     if (index === -1) return null;
 
-    data[collection][index] = { ...data[collection][index], ...updates };
+    data[collection][index] = {
+      ...data[collection][index],
+      ...updates,
+      updatedAt: updates.updatedAt || new Date().toISOString()
+    };
     this.saveData(data);
     return data[collection][index];
   },

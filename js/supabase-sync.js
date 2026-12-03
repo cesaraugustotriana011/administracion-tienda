@@ -3,13 +3,28 @@
 const SupabaseSync = {
   DEFAULT_URL: "https://uijaaahbftbjxfbqgrvp.supabase.co",
   DEFAULT_KEY: "sb_publishable_xBExGMmWWtoHCmWF0eWm9A_wV9MSaDx",
-  STORE_ID: "briav32-main",
 
   client: null,
   session: null,
+  activeStoreId: null,
+  activeStoreOwnerId: null,
   isSyncing: false,
   syncTimer: null,
   lastSyncAt: null,
+
+  toCloudId(localId, sid) {
+    if (localId === undefined || localId === null || localId === "") return null;
+    const raw = String(localId);
+    const prefix = `${sid}::`;
+    return raw.startsWith(prefix) ? raw : `${prefix}${raw}`;
+  },
+
+  fromCloudId(cloudId, sid) {
+    if (cloudId === undefined || cloudId === null || cloudId === "") return null;
+    const raw = String(cloudId);
+    const prefix = `${sid}::`;
+    return raw.startsWith(prefix) ? raw.slice(prefix.length) : raw;
+  },
 
   getConfig() {
     const store = DB.getStoreInfo();
@@ -169,32 +184,88 @@ const SupabaseSync = {
     if (!this.client) return;
     await this.client.auth.signOut();
     this.session = null;
+    this.activeStoreId = null;
+    this.activeStoreOwnerId = null;
     this.updateStatusUI();
+  },
+
+  async resolveStoreId() {
+    if (!this.isConnected()) return null;
+    const uid = this.session.user.id;
+    if (this.activeStoreId && this.activeStoreOwnerId === uid) {
+      return this.activeStoreId;
+    }
+
+    const { data: ownedStore } = await this.client
+      .from("stores")
+      .select("id")
+      .eq("owner_user_id", uid)
+      .limit(1)
+      .maybeSingle();
+
+    if (ownedStore && ownedStore.id) {
+      this.activeStoreId = ownedStore.id;
+      this.activeStoreOwnerId = uid;
+      return ownedStore.id;
+    }
+
+    const { data: memberRow } = await this.client
+      .from("store_members")
+      .select("store_id")
+      .eq("user_id", uid)
+      .limit(1)
+      .maybeSingle();
+
+    if (memberRow && memberRow.store_id) {
+      this.activeStoreId = memberRow.store_id;
+      this.activeStoreOwnerId = uid;
+      return memberRow.store_id;
+    }
+
+    const store = DB.getStoreInfo();
+    const newStoreId = `store-${uid.replace(/-/g, "").slice(0, 12)}`;
+    const { error: insertStoreError } = await this.client
+      .from("stores")
+      .upsert({
+        id: newStoreId,
+        owner_user_id: uid,
+        name: store.name || "Mi Tienda",
+        nit: store.nit || "",
+        phone: store.phone || "",
+        address: store.address || "",
+        ticket_footer: store.ticketFooter || "",
+        default_warehouse: store.defaultWarehouse || "Tienda Principal",
+        cost_update_mode: store.costUpdateMode || "last"
+      }, { onConflict: "id" });
+
+    if (insertStoreError) {
+      console.warn("resolveStoreId insert:", insertStoreError.message);
+    }
+
+    this.activeStoreId = newStoreId;
+    this.activeStoreOwnerId = uid;
+    return newStoreId;
   },
 
   async ensureStoreMembership() {
     if (!this.isConnected()) return null;
     const uid = this.session.user.id;
+    const sid = await this.resolveStoreId();
+    if (!sid) return null;
 
     const { data: existing } = await this.client
       .from("store_members")
-      .select("id, role")
-      .eq("store_id", this.STORE_ID)
+      .select("id, role, store_id")
+      .eq("store_id", sid)
       .eq("user_id", uid)
       .maybeSingle();
 
     if (existing) return existing;
 
-    await this.client
-      .from("stores")
-      .update({ owner_user_id: uid })
-      .eq("id", this.STORE_ID)
-      .is("owner_user_id", null);
-
     const { data: inserted, error } = await this.client
       .from("store_members")
       .insert({
-        store_id: this.STORE_ID,
+        store_id: sid,
         user_id: uid,
         role: "admin",
         display_name: (typeof Auth !== "undefined" ? Auth.getCurrentUser()?.name : null) || this.session.user.email
@@ -244,7 +315,8 @@ const SupabaseSync = {
   // Descarga desde Supabase y fusiona en localStorage (TIENDA_BARRIO_DATA_V2)
   async pullFromCloud(options = {}) {
     if (!this.isConnected()) return false;
-    const sid = this.STORE_ID;
+    const sid = await this.resolveStoreId();
+    if (!sid) return false;
 
     try {
       const [
@@ -274,7 +346,7 @@ const SupabaseSync = {
       ]);
 
       const remoteUsers = (usersRes.data || []).map(u => ({
-        id: u.id,
+        id: this.fromCloudId(u.id, sid),
         username: u.username,
         passwordHash: u.password_hash || "",
         salt: u.salt || "",
@@ -287,7 +359,7 @@ const SupabaseSync = {
       }));
 
       const remoteSuppliers = (suppliersRes.data || []).map(s => ({
-        id: s.id,
+        id: this.fromCloudId(s.id, sid),
         name: s.name,
         nit: s.nit || "",
         contact: s.contact || "",
@@ -298,7 +370,7 @@ const SupabaseSync = {
       }));
 
       const remoteProducts = (productsRes.data || []).map(p => ({
-        id: p.id,
+        id: this.fromCloudId(p.id, sid),
         barcode: p.barcode || "",
         name: p.name,
         category: p.category || "Varios / Otros",
@@ -312,7 +384,7 @@ const SupabaseSync = {
       }));
 
       const remoteCustomers = (customersRes.data || []).map(c => ({
-        id: c.id,
+        id: this.fromCloudId(c.id, sid),
         name: c.name,
         phone: c.phone || "",
         address: c.address || "",
@@ -323,8 +395,8 @@ const SupabaseSync = {
       }));
 
       const remoteSales = (salesRes.data || []).map(s => ({
-        id: s.id,
-        customerId: s.customer_id || null,
+        id: this.fromCloudId(s.id, sid),
+        customerId: this.fromCloudId(s.customer_id, sid) || null,
         paymentMethod: s.payment_method || "efectivo",
         total: Number(s.total) || 0,
         items: s.items || [],
@@ -335,8 +407,8 @@ const SupabaseSync = {
       }));
 
       const remotePayments = (paymentsRes.data || []).map(cp => ({
-        id: cp.id,
-        customerId: cp.customer_id,
+        id: this.fromCloudId(cp.id, sid),
+        customerId: this.fromCloudId(cp.customer_id, sid),
         amount: Number(cp.amount) || 0,
         notes: cp.notes || "",
         receivedBy: cp.received_by || "",
@@ -345,9 +417,9 @@ const SupabaseSync = {
       }));
 
       const remotePurchases = (purchasesRes.data || []).map(p => ({
-        id: p.id,
+        id: this.fromCloudId(p.id, sid),
         documentType: p.document_type || "FACTURA",
-        supplierId: p.supplier_id || "",
+        supplierId: this.fromCloudId(p.supplier_id, sid) || "",
         supplierName: p.supplier_name || "",
         invoiceNumber: p.invoice_number,
         date: p.purchased_at,
@@ -362,20 +434,20 @@ const SupabaseSync = {
         validationStatus: p.validation_status || "",
         ocrRaw: p.ocr_raw || null,
         attachmentPath: p.attachment_path || null,
-        sourceOrderId: p.source_order_id || null,
+        sourceOrderId: this.fromCloudId(p.source_order_id, sid) || null,
         items: p.items || [],
         registeredBy: p.registered_by || "",
         updatedAt: p.updated_at || p.purchased_at
       }));
 
       const remoteOrders = (ordersRes.data || []).map(o => ({
-        id: o.id,
+        id: this.fromCloudId(o.id, sid),
         documentType: "ORDEN_COMPRA",
         orderNumber: o.order_number,
         issueDate: o.issue_date || "",
         dueDate: o.due_date || "",
         warehouse: o.warehouse || "Tienda Principal",
-        supplierId: o.supplier_id || "",
+        supplierId: this.fromCloudId(o.supplier_id, sid) || "",
         supplierName: o.supplier_name || "",
         currency: o.currency || "COP",
         subtotal: Number(o.subtotal) || 0,
@@ -395,12 +467,12 @@ const SupabaseSync = {
       }));
 
       const remoteMovements = (movementsRes.data || []).map(m => ({
-        id: m.id,
+        id: this.fromCloudId(m.id, sid),
         type: m.movement_type || "ENTRADA_COMPRA",
         documentNumber: m.document_number || "",
         warehouse: m.warehouse || "Tienda Principal",
         supplierName: m.supplier_name || "",
-        productId: m.product_id || "",
+        productId: this.fromCloudId(m.product_id, sid) || "",
         productName: m.product_name || "",
         quantity: Number(m.quantity) || 0,
         previousStock: Number(m.previous_stock) || 0,
@@ -415,8 +487,8 @@ const SupabaseSync = {
       }));
 
       const remotePriceHistory = (priceHistRes.data || []).map(ph => ({
-        id: ph.id,
-        productId: ph.product_id || "",
+        id: this.fromCloudId(ph.id, sid),
+        productId: this.fromCloudId(ph.product_id, sid) || "",
         productName: ph.product_name || "",
         oldCost: Number(ph.old_cost) || 0,
         newCost: Number(ph.new_cost) || 0,
@@ -483,7 +555,8 @@ const SupabaseSync = {
   async pushAllToCloud(options = {}) {
     if (!this.isConnected()) return false;
     const uid = this.session.user.id;
-    const sid = this.STORE_ID;
+    const sid = await this.resolveStoreId();
+    if (!sid) return false;
     const nowIso = new Date().toISOString();
 
     try {
@@ -491,7 +564,7 @@ const SupabaseSync = {
       const store = data.store || {};
 
       await this.client.from("stores").update({
-        name: store.name || "Tienda BRIAV32",
+        name: store.name || "Mi Tienda",
         nit: store.nit || "",
         phone: store.phone || "",
         address: store.address || "",
@@ -508,7 +581,7 @@ const SupabaseSync = {
       };
 
       await upsertBatch("local_users", (data.users || []).map(u => ({
-        id: String(u.id),
+        id: this.toCloudId(u.id, sid),
         store_id: sid,
         owner_id: uid,
         username: u.username || "",
@@ -523,7 +596,7 @@ const SupabaseSync = {
       })));
 
       await upsertBatch("suppliers", (data.suppliers || []).map(s => ({
-        id: String(s.id),
+        id: this.toCloudId(s.id, sid),
         store_id: sid,
         owner_id: uid,
         name: s.name || "",
@@ -536,7 +609,7 @@ const SupabaseSync = {
       })));
 
       await upsertBatch("products", (data.products || []).map(p => ({
-        id: String(p.id),
+        id: this.toCloudId(p.id, sid),
         store_id: sid,
         owner_id: uid,
         barcode: p.barcode || "",
@@ -552,7 +625,7 @@ const SupabaseSync = {
       })));
 
       await upsertBatch("customers", (data.customers || []).map(c => ({
-        id: String(c.id),
+        id: this.toCloudId(c.id, sid),
         store_id: sid,
         owner_id: uid,
         name: c.name || "",
@@ -565,10 +638,10 @@ const SupabaseSync = {
       })));
 
       await upsertBatch("sales", (data.sales || []).slice(0, 200).map(s => ({
-        id: String(s.id),
+        id: this.toCloudId(s.id, sid),
         store_id: sid,
         owner_id: uid,
-        customer_id: s.customerId ? String(s.customerId) : null,
+        customer_id: s.customerId ? this.toCloudId(s.customerId, sid) : null,
         payment_method: s.paymentMethod || "efectivo",
         total: Number(s.total) || 0,
         items: s.items || [],
@@ -579,10 +652,10 @@ const SupabaseSync = {
       })));
 
       await upsertBatch("credit_payments", (data.creditPayments || []).slice(0, 200).map(cp => ({
-        id: String(cp.id),
+        id: this.toCloudId(cp.id, sid),
         store_id: sid,
         owner_id: uid,
-        customer_id: String(cp.customerId || ""),
+        customer_id: this.toCloudId(cp.customerId, sid) || "",
         amount: Number(cp.amount) || 0,
         notes: cp.notes || "",
         received_by: cp.receivedBy || "",
@@ -591,11 +664,11 @@ const SupabaseSync = {
       })));
 
       await upsertBatch("purchases", (data.purchases || []).slice(0, 200).map(p => ({
-        id: String(p.id),
+        id: this.toCloudId(p.id, sid),
         store_id: sid,
         owner_id: uid,
         document_type: p.documentType || "FACTURA",
-        supplier_id: p.supplierId ? String(p.supplierId) : null,
+        supplier_id: p.supplierId ? this.toCloudId(p.supplierId, sid) : null,
         supplier_name: p.supplierName || "",
         invoice_number: p.invoiceNumber || String(p.id),
         issue_date: p.issueDate || "",
@@ -609,7 +682,7 @@ const SupabaseSync = {
         validation_status: p.validationStatus || "",
         ocr_raw: p.ocrRaw || null,
         attachment_path: p.attachmentPath || null,
-        source_order_id: p.sourceOrderId || null,
+        source_order_id: p.sourceOrderId ? this.toCloudId(p.sourceOrderId, sid) : null,
         items: p.items || [],
         registered_by: p.registeredBy || "",
         purchased_at: p.date && p.date.length > 10 ? p.date : nowIso,
@@ -617,14 +690,14 @@ const SupabaseSync = {
       })));
 
       await upsertBatch("purchase_orders", (data.purchaseOrders || []).slice(0, 200).map(o => ({
-        id: String(o.id),
+        id: this.toCloudId(o.id, sid),
         store_id: sid,
         owner_id: uid,
         order_number: o.orderNumber || String(o.id),
         issue_date: o.issueDate || "",
         due_date: o.dueDate || "",
         warehouse: o.warehouse || "Tienda Principal",
-        supplier_id: o.supplierId ? String(o.supplierId) : null,
+        supplier_id: o.supplierId ? this.toCloudId(o.supplierId, sid) : null,
         supplier_name: o.supplierName || "",
         currency: o.currency || "COP",
         subtotal: Number(o.subtotal) || 0,
@@ -644,14 +717,14 @@ const SupabaseSync = {
       })));
 
       await upsertBatch("inventory_movements", (data.inventoryMovements || []).slice(0, 200).map(m => ({
-        id: String(m.id),
+        id: this.toCloudId(m.id, sid),
         store_id: sid,
         owner_id: uid,
         movement_type: m.type || "ENTRADA_COMPRA",
         document_number: m.documentNumber || "",
         warehouse: m.warehouse || "Tienda Principal",
         supplier_name: m.supplierName || "",
-        product_id: m.productId ? String(m.productId) : null,
+        product_id: m.productId ? this.toCloudId(m.productId, sid) : null,
         product_name: m.productName || "",
         quantity: Number(m.quantity) || 0,
         previous_stock: Number(m.previousStock) || 0,
@@ -666,10 +739,10 @@ const SupabaseSync = {
       })));
 
       await upsertBatch("price_history", (data.priceHistory || []).slice(0, 200).map(ph => ({
-        id: String(ph.id),
+        id: this.toCloudId(ph.id, sid),
         store_id: sid,
         owner_id: uid,
-        product_id: ph.productId ? String(ph.productId) : null,
+        product_id: ph.productId ? this.toCloudId(ph.productId, sid) : null,
         product_name: ph.productName || "",
         old_cost: Number(ph.oldCost) || 0,
         new_cost: Number(ph.newCost) || 0,
@@ -734,8 +807,9 @@ const SupabaseSync = {
     if (!this.isConnected() || !fileInfo || !fileInfo.dataUrl) return null;
     try {
       const uid = this.session.user.id;
+      const sid = (await this.resolveStoreId()) || `store-${uid.replace(/-/g, "").slice(0, 12)}`;
       const ext = fileInfo.mimeType === "application/pdf" ? "pdf" : (fileInfo.mimeType === "image/png" ? "png" : "jpg");
-      const path = `${uid}/${this.STORE_ID}/${attachmentId}.${ext}`;
+      const path = `${uid}/${sid}/${attachmentId}.${ext}`;
       const res = await fetch(fileInfo.dataUrl);
       const blob = await res.blob();
       const { error } = await this.client.storage

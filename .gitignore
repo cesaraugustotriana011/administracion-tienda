@@ -12,5 +12,10 @@ Desktop.ini
 .vercel/
 RESPALDO*/
 
+# Datos reales e insumos locales (no subir a GitHub)
+*.xlsx
+data/datos_crudos_*.csv
+data/resumen_procesado.json
+
 # Dependencias (si se agregan en el futuro)
 node_modules/

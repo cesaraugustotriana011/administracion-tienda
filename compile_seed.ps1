@@ -269,7 +269,7 @@ $salesList = @(
 
 # 5. Abonos de Fiados registrados en el reporte
 $creditPaymentsList = @(
-    [PSCustomObject]@{ id = "abono-201"; customerId = "c-1"; customerName = "SV TRIANA"; date = "2026-11-04T17:00:00"; amount = 13000; paymentMethod = "Efectivo"; registeredBy = "Administrador BRIAV32"; notes = "Abono a la libreta Triana" },
+    [PSCustomObject]@{ id = "abono-201"; customerId = "c-1"; customerName = "Cliente Demo 01"; date = "2026-11-04T17:00:00"; amount = 13000; paymentMethod = "Efectivo"; registeredBy = "Administrador Demo"; notes = "Abono de demostración" },
     [PSCustomObject]@{ id = "abono-202"; customerId = "c-2"; customerName = "PAGO FIADOS GENERAL"; date = "2026-11-04T17:30:00"; amount = 584500; paymentMethod = "Efectivo"; registeredBy = "Administrador BRIAV32"; notes = "Recaudo de pagos fiados varios" },
     [PSCustomObject]@{ id = "abono-203"; customerId = "c-3"; customerName = "PAGO FIADOS 2"; date = "2026-11-20T17:30:00"; amount = 65000; paymentMethod = "Efectivo"; registeredBy = "Administrador BRIAV32"; notes = "Abonos parciales de fin de semana" }
 )

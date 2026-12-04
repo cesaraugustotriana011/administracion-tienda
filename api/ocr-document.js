@@ -1,7 +1,20 @@
 // Vercel Serverless Function: Proxy seguro hacia Gemini Vision sin exponer GEMINI_API_KEY al navegador
 const GEMINI_ENDPOINT_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
-const PRIMARY_MODEL = "gemini-2.5-flash";
-const FALLBACK_MODEL = "gemini-3.5-flash-lite";
+const MODEL_CHAIN = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.5-flash-lite"];
+
+function waitMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isRetryableOrFallbackError(status, detail) {
+  if (status === 429 || status === 503 || status === 502 || status === 504) {
+    return true;
+  }
+  if (status === 400 || status === 403 || status === 404) {
+    return /no longer available|not found|deprecated|high demand|overloaded|unavailable|quota|resource_exhausted|gemini-3\.5-flash-lite/i.test(detail);
+  }
+  return false;
+}
 
 async function invokeGemini(apiKey, model, payload) {
   const url = `${GEMINI_ENDPOINT_BASE}/${encodeURIComponent(model)}:generateContent`;
@@ -71,24 +84,44 @@ module.exports = async function handler(req, res) {
   };
 
   try {
-    let response = await invokeGemini(apiKey, PRIMARY_MODEL, geminiPayload);
+    let response = null;
+    let lastStatus = 500;
+    let lastDetail = "";
 
-    // Respaldo automático si gemini-2.5-flash no está habilitado para cuentas nuevas
-    if (!response.ok && (response.status === 400 || response.status === 404 || response.status === 403)) {
-      const errPreview = await response.clone().text().catch(() => "");
-      if (/no longer available|not found|deprecated|gemini-3\.5-flash-lite/i.test(errPreview)) {
-        response = await invokeGemini(apiKey, FALLBACK_MODEL, geminiPayload);
+    for (let i = 0; i < MODEL_CHAIN.length; i++) {
+      const model = MODEL_CHAIN[i];
+      response = await invokeGemini(apiKey, model, geminiPayload);
+
+      // Si el modelo primario responde 503/429 transitorio, reintentar 1 vez con breve espera aleatoria antes de pasar al respaldo
+      if (!response.ok && (response.status === 503 || response.status === 429) && i === 0) {
+        await waitMs(800 + Math.floor(Math.random() * 500));
+        response = await invokeGemini(apiKey, model, geminiPayload);
+      }
+
+      if (response.ok) {
+        break;
+      }
+
+      lastStatus = response.status;
+      lastDetail = `HTTP ${response.status}`;
+      try {
+        const errJson = await response.clone().json();
+        lastDetail = errJson?.error?.message || lastDetail;
+      } catch (_) {}
+
+      if (!isRetryableOrFallbackError(lastStatus, lastDetail)) {
+        return res.status(lastStatus).json({
+          error: `Error de Gemini (${lastDetail}).`
+        });
       }
     }
 
-    if (!response.ok) {
-      let detail = `HTTP ${response.status}`;
-      try {
-        const errJson = await response.json();
-        detail = errJson?.error?.message || detail;
-      } catch (_) {}
-      return res.status(response.status).json({
-        error: `Error de Gemini (${detail}).`
+    if (!response || !response.ok) {
+      const suffix = (lastStatus === 503 || lastStatus === 429)
+        ? " Los servidores gratuitos de Gemini están temporalmente congestionados (tu llave está bien). Intenta de nuevo en unos segundos o usa 'Saltar IA y Llenar Manual'."
+        : "";
+      return res.status(lastStatus || 503).json({
+        error: `Error de Gemini (${lastDetail || "Servicio temporalmente no disponible"}).${suffix}`
       });
     }
 
